@@ -1,0 +1,459 @@
+{
+  "id": "middle-east",
+  "name": "Middle East",
+  "icon": "pyramids",
+  "tagline": "8 countries · 22 cities",
+  "pricingNote": "Our own price set: Richup has no Middle East board.",
+  "currency": "$",
+  "goSalary": 200,
+  "jailFine": 50,
+  "startingCash": 1500,
+  "groups": [
+    {
+      "id": "eg",
+      "name": "Egypt",
+      "color": "#d9a441",
+      "flag": "eg",
+      "houseCost": 50
+    },
+    {
+      "id": "tn",
+      "name": "Tunisia",
+      "color": "#e0525f",
+      "flag": "tn",
+      "houseCost": 50
+    },
+    {
+      "id": "ma",
+      "name": "Morocco",
+      "color": "#3f9e6a",
+      "flag": "ma",
+      "houseCost": 100
+    },
+    {
+      "id": "dz",
+      "name": "Algeria",
+      "color": "#4f86c6",
+      "flag": "dz",
+      "houseCost": 100
+    },
+    {
+      "id": "jo",
+      "name": "Jordan",
+      "color": "#9b6bd8",
+      "flag": "jo",
+      "houseCost": 150
+    },
+    {
+      "id": "sa",
+      "name": "Saudi Arabia",
+      "color": "#2f9e8f",
+      "flag": "sa",
+      "houseCost": 150
+    },
+    {
+      "id": "ae",
+      "name": "United Arab Emirates",
+      "color": "#c96b2e",
+      "flag": "ae",
+      "houseCost": 200
+    },
+    {
+      "id": "tr",
+      "name": "Turkey",
+      "color": "#b8434f",
+      "flag": "tr",
+      "houseCost": 200
+    }
+  ],
+  "tiles": [
+    {
+      "type": "go",
+      "name": "Start"
+    },
+    {
+      "type": "property",
+      "name": "Cairo",
+      "group": "eg",
+      "price": 60,
+      "rents": [
+        2,
+        11,
+        32,
+        95,
+        160,
+        250
+      ]
+    },
+    {
+      "type": "treasure",
+      "name": "Treasure"
+    },
+    {
+      "type": "property",
+      "name": "Alexandria",
+      "group": "eg",
+      "price": 60,
+      "rents": [
+        2,
+        11,
+        32,
+        95,
+        160,
+        250
+      ]
+    },
+    {
+      "type": "tax",
+      "name": "Earnings Tax",
+      "percent": 10
+    },
+    {
+      "type": "airport",
+      "name": "CAI Airport",
+      "price": 200
+    },
+    {
+      "type": "property",
+      "name": "Luxor",
+      "group": "eg",
+      "price": 80,
+      "rents": [
+        5,
+        27,
+        80,
+        240,
+        390,
+        550
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Tunis",
+      "group": "tn",
+      "price": 100,
+      "rents": [
+        6,
+        30,
+        90,
+        260,
+        390,
+        560
+      ]
+    },
+    {
+      "type": "surprise",
+      "name": "Surprise"
+    },
+    {
+      "type": "property",
+      "name": "Sousse",
+      "group": "tn",
+      "price": 100,
+      "rents": [
+        6,
+        30,
+        90,
+        260,
+        390,
+        560
+      ]
+    },
+    {
+      "type": "jail",
+      "name": "Prison"
+    },
+    {
+      "type": "property",
+      "name": "Casablanca",
+      "group": "ma",
+      "price": 140,
+      "rents": [
+        10,
+        50,
+        160,
+        460,
+        630,
+        760
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Marrakesh",
+      "group": "ma",
+      "price": 140,
+      "rents": [
+        11,
+        55,
+        170,
+        490,
+        670,
+        810
+      ]
+    },
+    {
+      "type": "utility",
+      "name": "Water Company",
+      "price": 150
+    },
+    {
+      "type": "property",
+      "name": "Fez",
+      "group": "ma",
+      "price": 160,
+      "rents": [
+        13,
+        65,
+        200,
+        560,
+        780,
+        1010
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Algiers",
+      "group": "dz",
+      "price": 180,
+      "rents": [
+        14,
+        70,
+        200,
+        560,
+        780,
+        1010
+      ]
+    },
+    {
+      "type": "airport",
+      "name": "ALG Airport",
+      "price": 200
+    },
+    {
+      "type": "property",
+      "name": "Oran",
+      "group": "dz",
+      "price": 180,
+      "rents": [
+        15,
+        75,
+        200,
+        570,
+        810,
+        1010
+      ]
+    },
+    {
+      "type": "treasure",
+      "name": "Treasure"
+    },
+    {
+      "type": "property",
+      "name": "Constantine",
+      "group": "dz",
+      "price": 200,
+      "rents": [
+        17,
+        90,
+        250,
+        670,
+        870,
+        1120
+      ]
+    },
+    {
+      "type": "vacation",
+      "name": "Vacation"
+    },
+    {
+      "type": "property",
+      "name": "Amman",
+      "group": "jo",
+      "price": 220,
+      "rents": [
+        20,
+        90,
+        260,
+        710,
+        900,
+        1120
+      ]
+    },
+    {
+      "type": "surprise",
+      "name": "Surprise"
+    },
+    {
+      "type": "property",
+      "name": "Petra",
+      "group": "jo",
+      "price": 220,
+      "rents": [
+        21,
+        95,
+        280,
+        750,
+        950,
+        1170
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Riyadh",
+      "group": "sa",
+      "price": 240,
+      "rents": [
+        21,
+        100,
+        290,
+        750,
+        950,
+        1170
+      ]
+    },
+    {
+      "type": "airport",
+      "name": "RUH Airport",
+      "price": 200
+    },
+    {
+      "type": "property",
+      "name": "Jeddah",
+      "group": "sa",
+      "price": 260,
+      "rents": [
+        21,
+        105,
+        340,
+        850,
+        1010,
+        1170
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Mecca",
+      "group": "sa",
+      "price": 260,
+      "rents": [
+        22,
+        110,
+        360,
+        900,
+        1060,
+        1230
+      ]
+    },
+    {
+      "type": "utility",
+      "name": "Power Company",
+      "price": 150
+    },
+    {
+      "type": "property",
+      "name": "Dubai",
+      "group": "ae",
+      "price": 280,
+      "rents": [
+        25,
+        120,
+        360,
+        900,
+        1060,
+        1230
+      ]
+    },
+    {
+      "type": "gotojail",
+      "name": "Go to Prison"
+    },
+    {
+      "type": "property",
+      "name": "Abu Dhabi",
+      "group": "ae",
+      "price": 300,
+      "rents": [
+        28,
+        150,
+        420,
+        1010,
+        1220,
+        1380
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Sharjah",
+      "group": "ae",
+      "price": 300,
+      "rents": [
+        29,
+        155,
+        450,
+        1060,
+        1290,
+        1460
+      ]
+    },
+    {
+      "type": "treasure",
+      "name": "Treasure"
+    },
+    {
+      "type": "property",
+      "name": "Istanbul",
+      "group": "tr",
+      "price": 350,
+      "rents": [
+        36,
+        180,
+        550,
+        1180,
+        1390,
+        1580
+      ]
+    },
+    {
+      "type": "airport",
+      "name": "IST Airport",
+      "price": 200
+    },
+    {
+      "type": "surprise",
+      "name": "Surprise"
+    },
+    {
+      "type": "property",
+      "name": "Ankara",
+      "group": "tr",
+      "price": 350,
+      "rents": [
+        36,
+        180,
+        550,
+        1180,
+        1390,
+        1580
+      ]
+    },
+    {
+      "type": "tax",
+      "name": "Premium Tax",
+      "amount": 70
+    },
+    {
+      "type": "property",
+      "name": "Izmir",
+      "group": "tr",
+      "price": 400,
+      "rents": [
+        55,
+        220,
+        670,
+        1570,
+        1900,
+        2240
+      ]
+    }
+  ]
+}

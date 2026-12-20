@@ -1,0 +1,21 @@
+Sound effects: Kenney (kenney.nl) - "Casino Audio", "RPG Audio", "UI Audio" and "Jingle Sounds".
+Licence: CC0 1.0 Universal (public domain). https://creativecommons.org/publicdomain/zero/1.0/
+No attribution is required; this note is here so the source is never a mystery.
+
+Files, and what each one is used for in the game:
+  shuffle.mp3  dieShuffle1     dice shaking while they tumble
+  throw.mp3    diceThrow1      the dice settling on their faces
+  tick.mp3     chipLay1        one tick per tile as a token walks
+  coin.mp3     handleCoins     passing Start and collecting
+  buy.mp3      chipsStack2     buying a property
+  rent.mp3     chipsCollide1   rent being paid
+  build.mp3    chop            a house or hotel going up
+  door.mp3     doorClose_1     going to Prison
+  card.mp3     cardSlide1      a card being drawn
+  turn.mp3     jingles_PIZZA00 your turn
+  win.mp3      jingles_NES00   winning the game
+  click.mp3    click1          buttons
+
+All twelve are mono 32 kHz mp3 at 56 kbps, converted from the original ogg with
+ffmpeg and loudness-normalised, 59 KB in total. Nothing is fetched from a URL at
+runtime: the files are inside this folder and served from the same server.

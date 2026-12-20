@@ -1,0 +1,15 @@
+{
+  "name": "breserker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BRESERKER, a Richup-style board game you play with friends in a browser. Flags, countries, private rooms, trading. One Node server, no accounts.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/engine-test.js && node test/scenarios.js && node test/rules.js && node test/trade-money.js && node test/bot-trade.js && node test/leave.js && node test/dice.js && node test/layout.js && node test/playthrough.js",
+    "test:full": "npm test && node test/fullgame.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,15 @@
+# One-click blueprint for Render (free plan).
+# Push this folder to GitHub, then in Render: New + Blueprint, pick the repo, Apply.
+services:
+  - type: web
+    name: breserker
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

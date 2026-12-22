@@ -3,19 +3,12 @@
   "name": "Middle East",
   "icon": "pyramids",
   "tagline": "8 countries · 22 cities",
-  "pricingNote": "Our own price set: Richup has no Middle East board.",
+  "pricingNote": "Egypt is the crown of this board — Cairo is the most expensive city.",
   "currency": "$",
   "goSalary": 200,
   "jailFine": 50,
   "startingCash": 1500,
   "groups": [
-    {
-      "id": "eg",
-      "name": "Egypt",
-      "color": "#d9a441",
-      "flag": "eg",
-      "houseCost": 50
-    },
     {
       "id": "tn",
       "name": "Tunisia",
@@ -28,7 +21,7 @@
       "name": "Morocco",
       "color": "#3f9e6a",
       "flag": "ma",
-      "houseCost": 100
+      "houseCost": 50
     },
     {
       "id": "dz",
@@ -42,6 +35,13 @@
       "name": "Jordan",
       "color": "#9b6bd8",
       "flag": "jo",
+      "houseCost": 100
+    },
+    {
+      "id": "tr",
+      "name": "Turkey",
+      "color": "#b8434f",
+      "flag": "tr",
       "houseCost": 150
     },
     {
@@ -59,10 +59,10 @@
       "houseCost": 200
     },
     {
-      "id": "tr",
-      "name": "Turkey",
-      "color": "#b8434f",
-      "flag": "tr",
+      "id": "eg",
+      "name": "Egypt",
+      "color": "#d9a441",
+      "flag": "eg",
       "houseCost": 200
     }
   ],
@@ -73,16 +73,16 @@
     },
     {
       "type": "property",
-      "name": "Cairo",
-      "group": "eg",
+      "name": "Tunis",
+      "group": "tn",
       "price": 60,
       "rents": [
         2,
-        11,
-        32,
-        95,
-        160,
-        250
+        10,
+        30,
+        90,
+        150,
+        240
       ]
     },
     {
@@ -91,16 +91,16 @@
     },
     {
       "type": "property",
-      "name": "Alexandria",
-      "group": "eg",
+      "name": "Sousse",
+      "group": "tn",
       "price": 60,
       "rents": [
-        2,
-        11,
-        32,
-        95,
-        160,
-        250
+        4,
+        20,
+        60,
+        190,
+        330,
+        460
       ]
     },
     {
@@ -110,35 +110,35 @@
     },
     {
       "type": "airport",
-      "name": "CAI Airport",
+      "name": "TUN Airport",
       "price": 200
     },
     {
       "type": "property",
-      "name": "Luxor",
-      "group": "eg",
-      "price": 80,
-      "rents": [
-        5,
-        27,
-        80,
-        240,
-        390,
-        550
-      ]
-    },
-    {
-      "type": "property",
-      "name": "Tunis",
-      "group": "tn",
+      "name": "Fez",
+      "group": "ma",
       "price": 100,
       "rents": [
         6,
         30,
+        85,
+        255,
+        380,
+        530
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Marrakesh",
+      "group": "ma",
+      "price": 110,
+      "rents": [
+        6,
+        30,
         90,
-        260,
+        270,
         390,
-        560
+        550
       ]
     },
     {
@@ -147,16 +147,16 @@
     },
     {
       "type": "property",
-      "name": "Sousse",
-      "group": "tn",
-      "price": 100,
+      "name": "Casablanca",
+      "group": "ma",
+      "price": 120,
       "rents": [
-        6,
-        30,
-        90,
-        260,
-        390,
-        560
+        8,
+        40,
+        110,
+        300,
+        460,
+        610
       ]
     },
     {
@@ -165,8 +165,27 @@
     },
     {
       "type": "property",
-      "name": "Casablanca",
-      "group": "ma",
+      "name": "Constantine",
+      "group": "dz",
+      "price": 130,
+      "rents": [
+        10,
+        50,
+        140,
+        440,
+        600,
+        740
+      ]
+    },
+    {
+      "type": "utility",
+      "name": "Power Company",
+      "price": 150
+    },
+    {
+      "type": "property",
+      "name": "Oran",
+      "group": "dz",
       "price": 140,
       "rents": [
         10,
@@ -179,49 +198,16 @@
     },
     {
       "type": "property",
-      "name": "Marrakesh",
-      "group": "ma",
-      "price": 140,
-      "rents": [
-        11,
-        55,
-        170,
-        490,
-        670,
-        810
-      ]
-    },
-    {
-      "type": "utility",
-      "name": "Water Company",
-      "price": 150
-    },
-    {
-      "type": "property",
-      "name": "Fez",
-      "group": "ma",
-      "price": 160,
-      "rents": [
-        13,
-        65,
-        200,
-        560,
-        780,
-        1010
-      ]
-    },
-    {
-      "type": "property",
       "name": "Algiers",
       "group": "dz",
-      "price": 180,
+      "price": 160,
       "rents": [
-        14,
-        70,
-        200,
-        560,
-        780,
-        1010
+        12,
+        60,
+        180,
+        500,
+        700,
+        900
       ]
     },
     {
@@ -231,16 +217,16 @@
     },
     {
       "type": "property",
-      "name": "Oran",
-      "group": "dz",
+      "name": "Aqaba",
+      "group": "jo",
       "price": 180,
       "rents": [
-        15,
-        75,
-        200,
-        570,
-        810,
-        1010
+        14,
+        70,
+        190,
+        540,
+        760,
+        950
       ]
     },
     {
@@ -249,16 +235,30 @@
     },
     {
       "type": "property",
-      "name": "Constantine",
-      "group": "dz",
+      "name": "Petra",
+      "group": "jo",
+      "price": 190,
+      "rents": [
+        15,
+        70,
+        210,
+        560,
+        760,
+        960
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Amman",
+      "group": "jo",
       "price": 200,
       "rents": [
-        17,
-        90,
-        250,
-        670,
-        870,
-        1120
+        15,
+        80,
+        220,
+        600,
+        780,
+        1000
       ]
     },
     {
@@ -267,16 +267,16 @@
     },
     {
       "type": "property",
-      "name": "Amman",
-      "group": "jo",
-      "price": 220,
+      "name": "Ankara",
+      "group": "tr",
+      "price": 210,
       "rents": [
-        20,
+        18,
         90,
-        260,
-        710,
-        900,
-        1120
+        240,
+        680,
+        850,
+        1000
       ]
     },
     {
@@ -285,50 +285,36 @@
     },
     {
       "type": "property",
-      "name": "Petra",
-      "group": "jo",
+      "name": "Izmir",
+      "group": "tr",
       "price": 220,
       "rents": [
-        21,
-        95,
-        280,
-        750,
-        950,
-        1170
+        20,
+        90,
+        260,
+        710,
+        900,
+        1100
       ]
     },
     {
       "type": "property",
-      "name": "Riyadh",
-      "group": "sa",
+      "name": "Istanbul",
+      "group": "tr",
       "price": 240,
       "rents": [
-        21,
+        20,
         100,
         290,
-        750,
-        950,
-        1170
+        740,
+        920,
+        1100
       ]
     },
     {
       "type": "airport",
-      "name": "RUH Airport",
+      "name": "IST Airport",
       "price": 200
-    },
-    {
-      "type": "property",
-      "name": "Jeddah",
-      "group": "sa",
-      "price": 260,
-      "rents": [
-        21,
-        105,
-        340,
-        850,
-        1010,
-        1170
-      ]
     },
     {
       "type": "property",
@@ -336,31 +322,45 @@
       "group": "sa",
       "price": 260,
       "rents": [
-        22,
-        110,
-        360,
-        900,
-        1060,
-        1230
+        20,
+        100,
+        320,
+        800,
+        950,
+        1100
       ]
     },
     {
       "type": "utility",
-      "name": "Power Company",
+      "name": "Water Company",
       "price": 150
     },
     {
       "type": "property",
-      "name": "Dubai",
-      "group": "ae",
+      "name": "Jeddah",
+      "group": "sa",
+      "price": 270,
+      "rents": [
+        20,
+        120,
+        350,
+        825,
+        1000,
+        1150
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Riyadh",
+      "group": "sa",
       "price": 280,
       "rents": [
         25,
         120,
-        360,
-        900,
-        1060,
-        1230
+        350,
+        850,
+        1000,
+        1200
       ]
     },
     {
@@ -373,26 +373,26 @@
       "group": "ae",
       "price": 300,
       "rents": [
-        28,
-        150,
-        420,
-        1010,
-        1220,
-        1380
+        26,
+        140,
+        400,
+        950,
+        1150,
+        1300
       ]
     },
     {
       "type": "property",
-      "name": "Sharjah",
+      "name": "Dubai",
       "group": "ae",
-      "price": 300,
+      "price": 320,
       "rents": [
-        29,
-        155,
-        450,
-        1060,
-        1290,
-        1460
+        30,
+        140,
+        440,
+        1000,
+        1200,
+        1400
       ]
     },
     {
@@ -401,21 +401,21 @@
     },
     {
       "type": "property",
-      "name": "Istanbul",
-      "group": "tr",
-      "price": 350,
+      "name": "Luxor",
+      "group": "eg",
+      "price": 340,
       "rents": [
-        36,
-        180,
-        550,
-        1180,
-        1390,
-        1580
+        32,
+        160,
+        495,
+        1075,
+        1275,
+        1460
       ]
     },
     {
       "type": "airport",
-      "name": "IST Airport",
+      "name": "CAI Airport",
       "price": 200
     },
     {
@@ -424,35 +424,35 @@
     },
     {
       "type": "property",
-      "name": "Ankara",
-      "group": "tr",
-      "price": 350,
+      "name": "Alexandria",
+      "group": "eg",
+      "price": 370,
       "rents": [
-        36,
-        180,
-        550,
-        1180,
-        1390,
-        1580
+        39,
+        185,
+        560,
+        1210,
+        1440,
+        1645
       ]
     },
     {
       "type": "tax",
       "name": "Premium Tax",
-      "amount": 70
+      "amount": 75
     },
     {
       "type": "property",
-      "name": "Izmir",
-      "group": "tr",
+      "name": "Cairo",
+      "group": "eg",
       "price": 400,
       "rents": [
-        55,
-        220,
-        670,
-        1570,
-        1900,
-        2240
+        50,
+        200,
+        600,
+        1400,
+        1700,
+        2000
       ]
     }
   ]

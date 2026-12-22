@@ -59,23 +59,54 @@ const TIMER_OPTIONS = [{ v: 0, label: 'Off' }, { v: 30, label: '30s' }, { v: 60,
 
 function boot() {
   S.color = localStorage.getItem('landlord.color') || '';
+  S.char = localStorage.getItem('landlord.char') || '';
   const nameInput = $('#name-input');
   nameInput.value = localStorage.getItem('landlord.name') || '';
 
+  // Invite links are /?room=XXXXX (copyInvite builds them). A #XXXXX or
+  // #room=XXXXX hash is accepted too, so a link mangled by a chat app still
+  // lands on the Join button instead of the create button.
   const params = new URLSearchParams(location.search);
-  const roomFromLink = (params.get('room') || '').toUpperCase().slice(0, 5);
+  let roomFromLink = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  if (!roomFromLink && location.hash) {
+    const h = location.hash.replace(/^#\/?/, '');
+    const hm = h.match(/^(?:room=)?([A-Za-z0-9]{4,5})$/);
+    if (hm) roomFromLink = hm[1].toUpperCase();
+  }
+  S.inviteCode = roomFromLink || '';
   if (roomFromLink) $('#code-input').value = roomFromLink;
+  paintHome();
 
   nameInput.addEventListener('input', () => {
     localStorage.setItem('landlord.name', nameInput.value.trim());
     paintHomeSwatches();
+    paintCharPickers();
   });
-  nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') $('#btn-create').click(); });
+  // Enter does the one obvious thing: Join on an invite link, Play otherwise.
+  nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') $('#btn-primary').click(); });
 
-  $('#btn-create').addEventListener('click', createRoom);
+  $('#btn-primary').addEventListener('click', () => {
+    if (S.inviteCode) joinRoom(S.inviteCode);
+    else createRoom();
+  });
+  $('#btn-create-link').addEventListener('click', createRoom);
   $('#btn-join').addEventListener('click', () => joinRoom($('#code-input').value));
+  $('#btn-join-toggle').addEventListener('click', () => {
+    const row = $('#join-reveal');
+    const open = row.classList.contains('hidden');
+    row.classList.toggle('hidden', !open);
+    $('#btn-join-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) $('#code-input').focus();
+  });
+  $('#btn-char-toggle').addEventListener('click', () => {
+    const panel = $('#char-panel');
+    const open = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !open);
+    $('#btn-char-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) { paintHomeSwatches(); paintCharPickers(); }
+  });
   $('#code-input').addEventListener('input', e => {
-    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   });
   $('#code-input').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom($('#code-input').value); });
 
@@ -106,9 +137,12 @@ function boot() {
       localStorage.removeItem('landlord.session');
       S.snap = null; S.session = null;
       if (S.es) { try { S.es.close(); } catch (e) {} S.es = null; }
-      setScreen('home');
+      // back at the door with the code in hand: the big button is Join
+      S.inviteCode = code || '';
       const inp = $('#code-input');
       if (inp && code) inp.value = code;
+      paintHome();
+      setScreen('home');
       toast('You left. The bots keep the table going - code ' + code + '.');
     });
   });
@@ -181,17 +215,8 @@ function boot() {
   // is one, so nobody ends up in a game called after a browser autofill.
   const nameEl = $('#name-input');
   if (nameEl) {
-    const hint = $('#home-hint');
-    const hintDefault = hint ? hint.textContent : '';
-    const gate = () => {
-      const ok = !!nameEl.value.trim();
-      const c = $('#btn-create'), j = $('#btn-join');
-      if (c) c.disabled = !ok;
-      if (j) j.disabled = !ok;
-      if (hint) hint.textContent = ok ? hintDefault : 'Type a name first, then create or join.';
-    };
-    nameEl.addEventListener('input', gate);
-    gate();
+    nameEl.addEventListener('input', paintHomeGate);
+    paintHomeGate();
   }
 
   // sound on/off, remembered between sessions
@@ -216,12 +241,15 @@ function boot() {
   }, true);
 
   const saved = loadSession();
-  if (saved) resume(saved);
-  else { setScreen('home'); paintHomeSwatches(); }
+  // An invite link to a DIFFERENT room wins over a saved seat: a friend who
+  // taps the link must land on Join for that room, not silently back in
+  // their old game. Same room (or no link) resumes as before.
+  if (saved && (!S.inviteCode || saved.code === S.inviteCode)) resume(saved);
+  else { setScreen('home'); paintHome(); paintHomeSwatches(); paintCharPickers(); }
 
   window.addEventListener('resize', () => { lockBoardBox(); }, { passive: true });
   window.addEventListener('orientationchange', () => { setTimeout(lockBoardBox, 220); }, { passive: true });
-  setInterval(tickClock, 1000);
+  setInterval(tickClock, 250);
 }
 
 function loadSession() {
@@ -250,12 +278,14 @@ async function resume(saved) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: saved.code, playerId: saved.playerId, token: saved.token })
     });
-    if (!r.ok) { clearSession(); setScreen('home'); paintHomeSwatches(); return; }
+    if (!r.ok) { clearSession(); setScreen('home'); paintHome(); paintHomeSwatches(); paintCharPickers(); return; }
     saveSession({ code: saved.code, playerId: saved.playerId, token: saved.token });
     connect();
   } catch (e) {
     setScreen('home');
+    paintHome();
     paintHomeSwatches();
+    paintCharPickers();
   }
 }
 
@@ -290,53 +320,128 @@ function paintHomeSwatches() {
     S.color = b.dataset.color;
     localStorage.setItem('landlord.color', S.color);
     paintHomeSwatches();
+    paintCharPickers();
   };
+  paintCharToggle();
+}
+
+/* The home screen has exactly two shapes. No invite: one huge Play button
+   (creates a private room), Join-with-a-code and Your-character under it.
+   Invite link: the huge button is Join game for that room, the code is
+   shown, and creating a room is only a small text link at the bottom. */
+function paintHome() {
+  const invite = S.inviteCode || '';
+  const banner = $('#invite-banner');
+  if (banner) {
+    banner.classList.toggle('hidden', !invite);
+    if (invite) banner.innerHTML = 'You&rsquo;re invited to room <b>' + esc(invite) + '</b>';
+  }
+  const label = $('#btn-primary-label');
+  if (label && !S.homeBusy) label.textContent = invite ? 'Join game' : 'Play';
+  const sub = $('#hero-sub');
+  if (sub) sub.textContent = invite
+    ? 'Type your name and tap Join game. That\u2019s it.'
+    : 'Creates a private room \u2014 send the link to your friends.';
+  const joinToggle = $('#btn-join-toggle');
+  if (joinToggle) joinToggle.classList.toggle('hidden', !!invite);
+  const createLink = $('#btn-create-link');
+  if (createLink) createLink.classList.toggle('hidden', !invite);
+  const scr = $('#screen-home');
+  if (scr) scr.classList.toggle('invited', !!invite);
+  paintHomeGate();
+  paintCharToggle();
+}
+
+/* A name is required before entering: the buttons stay disabled until there
+   is one, so nobody ends up in a game called after a browser autofill. */
+function paintHomeGate() {
+  const nameEl = $('#name-input');
+  const ok = !!(nameEl && nameEl.value.trim()) && !S.homeBusy;
+  const p = $('#btn-primary'), j = $('#btn-join'), cl = $('#btn-create-link');
+  if (p) p.disabled = !ok;
+  if (j) j.disabled = !ok;
+  if (cl) cl.disabled = !ok;
+  const hint = $('#home-hint');
+  if (hint && !hint.classList.contains('error-text')) {
+    hint.textContent = (nameEl && nameEl.value.trim())
+      ? 'No accounts, no install. Send the link, everyone plays in a browser.'
+      : 'Type your name first.';
+  }
+}
+
+function homeBusy(busy, label) {
+  S.homeBusy = busy;
+  const l = $('#btn-primary-label');
+  if (l) l.textContent = busy ? label : (S.inviteCode ? 'Join game' : 'Play');
+  paintHomeGate();
 }
 
 function homeError(msg) {
   const h = $('#home-hint');
+  if (!h) return;
   h.textContent = msg;
   h.classList.add('error-text');
   clearTimeout(homeError.t);
   homeError.t = setTimeout(() => {
-    h.textContent = 'Everyone opens the same link, or types the same room code.';
     h.classList.remove('error-text');
-  }, 4500);
+    paintHomeGate();
+  }, 7000);
 }
 
 async function createRoom() {
-  const name = ($('#name-input').value || '').trim() || 'Host';
+  if (S.homeBusy) return;
+  const name = ($('#name-input').value || '').trim();
+  if (!name) { homeError('Type your name first.'); $('#name-input').focus(); return; }
+  homeBusy(true, 'Creating\u2026');
   try {
     const r = await fetch('/api/create', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, color: S.color })
     });
     const data = await r.json();
-    if (!r.ok) { homeError(data.error || 'Could not create the room.'); return; }
+    if (!r.ok) { homeBusy(false); homeError(data.error || 'Could not create the room.'); return; }
     localStorage.setItem('landlord.name', name);
     saveSession({ code: data.code, playerId: data.playerId, token: data.token });
+    homeBusy(false);
     connect();
   } catch (e) {
-    homeError('Could not reach the server.');
+    homeBusy(false);
+    homeError('Could not reach the server. Check your connection and try again.');
   }
 }
 
 async function joinRoom(codeRaw) {
+  if (S.homeBusy) return;
   const code = String(codeRaw || '').trim().toUpperCase();
   if (code.length < 4) { homeError('Type the room code first.'); return; }
-  const name = ($('#name-input').value || '').trim() || 'Player';
+  const name = ($('#name-input').value || '').trim();
+  if (!name) { homeError('Type your name first.'); $('#name-input').focus(); return; }
+  homeBusy(true, 'Joining\u2026');
   try {
     const r = await fetch('/api/join', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code, name, color: S.color })
     });
     const data = await r.json();
-    if (!r.ok) { homeError(data.error || 'Could not join that room.'); return; }
+    if (!r.ok) {
+      homeBusy(false);
+      // Dead link, full room, game already started: say so plainly, show the
+      // code so it can be checked/fixed, and leave "create your own room"
+      // right there at the bottom. Never silently create a room instead.
+      homeError((data.error || 'Could not join that room.') + ' You can fix the code below, or create your own room.');
+      const row = $('#join-reveal');
+      if (row) row.classList.remove('hidden');
+      const inp = $('#code-input');
+      if (inp) inp.value = code;
+      return;
+    }
     localStorage.setItem('landlord.name', name);
     saveSession({ code: data.code, playerId: data.playerId, token: data.token });
+    homeBusy(false);
     connect();
   } catch (e) {
-    homeError('Could not reach the server.');
+    homeBusy(false);
+    homeError('Could not reach the server. Check your connection and tap Join again.');
   }
 }
 
@@ -399,6 +504,13 @@ async function pollOnce() {
 
 async function post(type, data) {
   if (!S.session) return null;
+  // A double-tap must not send the same action twice (two identical trade
+  // offers, a roll followed by an error toast). Identical requests already
+  // in flight are dropped; different ones still go through.
+  const flightKey = type + ':' + JSON.stringify(data || {});
+  S.inFlight = S.inFlight || {};
+  if (S.inFlight[flightKey]) return null;
+  S.inFlight[flightKey] = true;
   const body = { code: S.session.code, playerId: S.session.playerId, token: S.session.token, type, data: data || {} };
   try {
     const r = await fetch('/api/action', {
@@ -410,6 +522,8 @@ async function post(type, data) {
   } catch (e) {
     toast('Lost the connection. Retrying...', true);
     return null;
+  } finally {
+    delete S.inFlight[flightKey];
   }
 }
 
@@ -434,6 +548,8 @@ function applySnapshot(snap) {
       S.lastEventId = g.lastEvent ? g.lastEvent.id : 0;
       S.lastMoveSeq = g.lastMove ? g.lastMove.seq : 0;
       S.animating = false;
+      S._confettiDone = false;
+      S.prevTurnId = undefined;
       S.queue = [];
       S.hold = {};
       S.playing = false;
@@ -500,8 +616,170 @@ function plural(n, one, many) {
   return n + ' ' + (n === 1 ? one : many);
 }
 
+/* ---- v6 characters -------------------------------------------------------
+   Eight original SVG pawns. The server has no character field, so this is a
+   client-side identity: your own pick is kept in localStorage and applied to
+   your token/avatar on your screen; everyone else gets a distinct character
+   by seat order (skipping yours, so no two pawns on your board ever match).
+   The player colour is the disc + ring, the initial rides in a corner badge,
+   so colour, shape and letter all say who it is at phone size. */
+const CHARACTERS = [
+  { id: 'robot',  label: 'Robot' },
+  { id: 'cat',    label: 'Cat' },
+  { id: 'rocket', label: 'Rocket' },
+  { id: 'crown',  label: 'King' },
+  { id: 'frog',   label: 'Frog' },
+  { id: 'panda',  label: 'Panda' },
+  { id: 'alien',  label: 'Alien' },
+  { id: 'fox',    label: 'Fox' }
+];
+const CHAR_GLYPH = {
+  robot: '<rect x="23" y="6" width="2.4" height="6" rx="1.2" fill="#fff"/><circle cx="24" cy="5.4" r="2.8" fill="#ffd166" stroke="#171128" stroke-width="1.4"/>' +
+    '<rect x="11" y="12" width="26" height="22" rx="6" fill="#f4f6ff" stroke="#171128" stroke-width="2"/>' +
+    '<rect x="7.5" y="19" width="4" height="8" rx="2" fill="#ffd166" stroke="#171128" stroke-width="1.4"/><rect x="36.5" y="19" width="4" height="8" rx="2" fill="#ffd166" stroke="#171128" stroke-width="1.4"/>' +
+    '<circle cx="18.5" cy="21" r="3" fill="#171128"/><circle cx="29.5" cy="21" r="3" fill="#171128"/>' +
+    '<circle cx="19.5" cy="20" r="1" fill="#fff"/><circle cx="30.5" cy="20" r="1" fill="#fff"/>' +
+    '<rect x="18" y="27.5" width="12" height="3.6" rx="1.8" fill="#171128"/><path d="M21 27.5v3.6M24 27.5v3.6M27 27.5v3.6" stroke="#f4f6ff" stroke-width="1.1"/>',
+  cat: '<path d="M13 20 L11 8 L21 13 Z" fill="#fff" stroke="#171128" stroke-width="2" stroke-linejoin="round"/>' +
+    '<path d="M35 20 L37 8 L27 13 Z" fill="#fff" stroke="#171128" stroke-width="2" stroke-linejoin="round"/>' +
+    '<path d="M14.5 16.5 L13.8 11.5 L18.5 14 Z" fill="#ff9db0"/><path d="M33.5 16.5 L34.2 11.5 L29.5 14 Z" fill="#ff9db0"/>' +
+    '<ellipse cx="24" cy="26" rx="14.5" ry="12" fill="#fff" stroke="#171128" stroke-width="2"/>' +
+    '<circle cx="18.5" cy="24" r="2.4" fill="#171128"/><circle cx="29.5" cy="24" r="2.4" fill="#171128"/>' +
+    '<path d="M22.4 29h3.2l-1.6 2z" fill="#ff6b8a"/><path d="M24 31c0 1.6-1.8 2.2-3 1.4M24 31c0 1.6 1.8 2.2 3 1.4" fill="none" stroke="#171128" stroke-width="1.5" stroke-linecap="round"/>' +
+    '<path d="M8 28l6 1M9 33l5.5-1M40 28l-6 1M39 33l-5.5-1" stroke="#171128" stroke-width="1.4" stroke-linecap="round"/>',
+  rocket: '<path d="M24 4c5.5 4.5 8 10.5 8 18l-8 5-8-5c0-7.5 2.5-13.5 8-18z" fill="#f4f6ff" stroke="#171128" stroke-width="2" stroke-linejoin="round"/>' +
+    '<path d="M16.5 22c-3.5 2-5.5 6-5.5 10l6-2.5z" fill="#ff5d6c" stroke="#171128" stroke-width="1.8" stroke-linejoin="round"/>' +
+    '<path d="M31.5 22c3.5 2 5.5 6 5.5 10l-6-2.5z" fill="#ff5d6c" stroke="#171128" stroke-width="1.8" stroke-linejoin="round"/>' +
+    '<circle cx="24" cy="17" r="4.6" fill="#57c8ff" stroke="#171128" stroke-width="2"/><circle cx="22.4" cy="15.4" r="1.4" fill="#fff"/>' +
+    '<path d="M20.5 31c.8 4 1.8 6.5 3.5 9 1.7-2.5 2.7-5 3.5-9z" fill="#ffb020" stroke="#171128" stroke-width="1.6" stroke-linejoin="round"/>',
+  crown: '<circle cx="24" cy="29" r="11" fill="#ffd9a8" stroke="#171128" stroke-width="2"/>' +
+    '<path d="M11 20 L9 8 L18 14 L24 5 L30 14 L39 8 L37 20 Z" fill="#ffd166" stroke="#171128" stroke-width="2" stroke-linejoin="round"/>' +
+    '<circle cx="24" cy="14.5" r="2.2" fill="#ff5d6c"/><circle cx="15" cy="16.5" r="1.7" fill="#57c8ff"/><circle cx="33" cy="16.5" r="1.7" fill="#57c8ff"/>' +
+    '<circle cx="19.5" cy="28" r="2.2" fill="#171128"/><circle cx="28.5" cy="28" r="2.2" fill="#171128"/>' +
+    '<path d="M19.5 34c1.5 1.8 7.5 1.8 9 0" fill="none" stroke="#171128" stroke-width="1.8" stroke-linecap="round"/>' +
+    '<circle cx="15.5" cy="32.5" r="2" fill="#ff9db0" opacity=".8"/><circle cx="32.5" cy="32.5" r="2" fill="#ff9db0" opacity=".8"/>',
+  frog: '<circle cx="15" cy="14" r="6" fill="#3ecf6e" stroke="#171128" stroke-width="2"/><circle cx="33" cy="14" r="6" fill="#3ecf6e" stroke="#171128" stroke-width="2"/>' +
+    '<circle cx="15" cy="14" r="3.4" fill="#fff"/><circle cx="33" cy="14" r="3.4" fill="#fff"/>' +
+    '<circle cx="15.8" cy="14.8" r="1.8" fill="#171128"/><circle cx="33.8" cy="14.8" r="1.8" fill="#171128"/>' +
+    '<ellipse cx="24" cy="28" rx="15" ry="11.5" fill="#3ecf6e" stroke="#171128" stroke-width="2"/>' +
+    '<ellipse cx="24" cy="33" rx="8.5" ry="5" fill="#d8ffd8"/>' +
+    '<path d="M15 28c3 3.5 15 3.5 18 0" fill="none" stroke="#171128" stroke-width="2" stroke-linecap="round"/>' +
+    '<circle cx="13" cy="31" r="2.2" fill="#ff9db0" opacity=".85"/><circle cx="35" cy="31" r="2.2" fill="#ff9db0" opacity=".85"/>',
+  panda: '<circle cx="13" cy="13" r="6" fill="#23203a" stroke="#171128" stroke-width="1.6"/><circle cx="35" cy="13" r="6" fill="#23203a" stroke="#171128" stroke-width="1.6"/>' +
+    '<ellipse cx="24" cy="26" rx="14.5" ry="13" fill="#fff" stroke="#171128" stroke-width="2"/>' +
+    '<ellipse cx="17.5" cy="23" rx="4" ry="5" fill="#23203a" transform="rotate(-18 17.5 23)"/><ellipse cx="30.5" cy="23" rx="4" ry="5" fill="#23203a" transform="rotate(18 30.5 23)"/>' +
+    '<circle cx="18" cy="22.5" r="1.6" fill="#fff"/><circle cx="30" cy="22.5" r="1.6" fill="#fff"/>' +
+    '<ellipse cx="24" cy="29.5" rx="2.6" ry="1.9" fill="#23203a"/>' +
+    '<path d="M24 31.4c0 1.8-2 2.6-3.4 1.8M24 31.4c0 1.8 2 2.6 3.4 1.8" fill="none" stroke="#171128" stroke-width="1.5" stroke-linecap="round"/>',
+  alien: '<path d="M24 5c8.5 0 14 6.5 14 15 0 9-7 17-14 17S10 29 10 20C10 11.5 15.5 5 24 5z" fill="#7df0b2" stroke="#171128" stroke-width="2"/>' +
+    '<ellipse cx="17" cy="21" rx="4.4" ry="6" fill="#171128" transform="rotate(-24 17 21)"/><ellipse cx="31" cy="21" rx="4.4" ry="6" fill="#171128" transform="rotate(24 31 21)"/>' +
+    '<circle cx="15.6" cy="18" r="1.3" fill="#fff"/><circle cx="29.6" cy="18" r="1.3" fill="#fff"/>' +
+    '<path d="M20 32.5c1.4 1.2 6.6 1.2 8 0" fill="none" stroke="#171128" stroke-width="1.8" stroke-linecap="round"/>' +
+    '<path d="M24 5V2.5" stroke="#171128" stroke-width="2" stroke-linecap="round"/><circle cx="24" cy="3.4" r="0.1" fill="none"/>',
+  fox: '<path d="M12 22 L9 6 L22 13 Z" fill="#ff8a3c" stroke="#171128" stroke-width="2" stroke-linejoin="round"/>' +
+    '<path d="M36 22 L39 6 L26 13 Z" fill="#ff8a3c" stroke="#171128" stroke-width="2" stroke-linejoin="round"/>' +
+    '<path d="M13.5 17 L12 10.5 L19 14 Z" fill="#5b3418"/><path d="M34.5 17 L36 10.5 L29 14 Z" fill="#5b3418"/>' +
+    '<path d="M10 22c0-4 6-7 14-7s14 3 14 7c0 8-7 16-14 16S10 30 10 22z" fill="#ff8a3c" stroke="#171128" stroke-width="2"/>' +
+    '<path d="M14 27c2.5 6 6 11 10 11s7.5-5 10-11c-3 1.6-6.5 2.4-10 2.4S17 28.6 14 27z" fill="#fff"/>' +
+    '<circle cx="17.5" cy="22" r="2.3" fill="#171128"/><circle cx="30.5" cy="22" r="2.3" fill="#171128"/>' +
+    '<path d="M21.4 31.5h5.2L24 35z" fill="#171128"/>'
+};
+function myCharacter() {
+  const id = S.char || localStorage.getItem('landlord.char') || '';
+  return CHARACTERS.some(c => c.id === id) ? id : '';
+}
+function charAssignment() {
+  const snap = S.snap;
+  const players = (snap && snap.game && snap.game.players) || (snap && snap.players) || [];
+  const key = players.map(p => p.id).join(',') + '|' + (snap ? snap.you : '') + '|' + myCharacter();
+  if (S._charKey === key && S._charMap) return S._charMap;
+  const map = {};
+  const used = {};
+  const mine = myCharacter();
+  if (snap && mine) { map[snap.you] = mine; used[mine] = true; }
+  players.forEach((p, i) => {
+    if (map[p.id]) return;
+    let k = i % CHARACTERS.length;
+    while (used[CHARACTERS[k].id]) k = (k + 1) % CHARACTERS.length;
+    map[p.id] = CHARACTERS[k].id;
+    used[CHARACTERS[k].id] = true;
+  });
+  S._charKey = key; S._charMap = map;
+  return map;
+}
+function charFor(p) {
+  if (!p) return 'robot';
+  return charAssignment()[p.id] || CHARACTERS[0].id;
+}
+let charSeq = 0;
+function charSvg(p, opts) {
+  opts = opts || {};
+  const color = (p && p.color) || '#8b6ce0';
+  const charId = opts.charId || charFor(p);
+  const initial = esc(((p && p.name) || '?').slice(0, 1).toUpperCase());
+  charSeq += 1;
+  const gid = 'cg' + charSeq;
+  const hi = mixHex(color, '#ffffff', 0.38);
+  const lo = mixHex(color, '#000000', 0.30);
+  return '<svg class="char-svg" viewBox="0 0 48 48" aria-hidden="true">' +
+    '<defs><radialGradient id="' + gid + '" cx="35%" cy="24%" r="85%">' +
+    '<stop offset="0%" stop-color="' + hi + '"/><stop offset="55%" stop-color="' + color + '"/><stop offset="100%" stop-color="' + lo + '"/>' +
+    '</radialGradient></defs>' +
+    '<circle cx="24" cy="24" r="21.5" fill="url(#' + gid + ')"/>' +
+    '<circle cx="24" cy="24" r="21.5" fill="none" stroke="#ffffff" stroke-width="3"/>' +
+    '<circle cx="24" cy="24" r="23" fill="none" stroke="rgba(10,6,24,.85)" stroke-width="1.6"/>' +
+    '<g>' + (CHAR_GLYPH[charId] || CHAR_GLYPH.robot) + '</g>' +
+    (opts.badge === false ? '' :
+      '<circle cx="38.5" cy="38.5" r="7.6" fill="#171128" stroke="#ffffff" stroke-width="2"/>' +
+      '<text x="38.5" y="42.2" text-anchor="middle" font-size="9.5" font-weight="900" fill="#ffffff" font-family="inherit">' + initial + '</text>') +
+    '</svg>';
+}
 function avatarHtml(p, cls) {
-  return '<div class="' + (cls || 'avatar') + '" style="background:' + p.color + '">' + esc((p.name || '?').slice(0, 1).toUpperCase()) + '</div>';
+  return '<div class="' + (cls || 'avatar') + ' char-avatar" style="--pc:' + p.color + '" title="' + esc(p.name || '') + '">' + charSvg(p) + '</div>';
+}
+/* The collapsed "Your character" button on the home screen shows the
+   current pick, so the first screen stays calm and the picker is one tap
+   away. */
+function paintCharToggle() {
+  const face = $('#char-toggle-face');
+  const label = $('#char-toggle-label');
+  if (!face && !label) return;
+  const name = ($('#name-input') && $('#name-input').value.trim()) || 'You';
+  const chosen = myCharacter();
+  const meta = CHARACTERS.find(c => c.id === chosen);
+  if (face) {
+    face.innerHTML = charSvg(
+      { id: '__me', name, color: S.color || '#8b6ce0' },
+      { charId: chosen || CHARACTERS[0].id, badge: false });
+  }
+  if (label) label.textContent = meta ? meta.label : 'Your character';
+}
+
+function paintCharPickers() {
+  const name = ($('#name-input') && $('#name-input').value.trim()) || 'You';
+  const preview = { id: (S.snap && S.snap.you) || '__me', name, color: S.color || '#8b6ce0' };
+  const chosen = myCharacter();
+  ['#home-chars', '#lobby-chars'].forEach(sel => {
+    const wrap = $(sel);
+    if (!wrap) return;
+    const key = chosen + '|' + preview.color + '|' + preview.name;
+    if (wrap.dataset.key === key && wrap.children.length) return;
+    wrap.dataset.key = key;
+    wrap.innerHTML = CHARACTERS.map(c =>
+      '<button type="button" class="char-pick' + (c.id === chosen ? ' sel' : '') + '" data-char="' + c.id + '"' +
+      ' aria-label="' + c.label + '" aria-pressed="' + (c.id === chosen ? 'true' : 'false') + '">' +
+      charSvg(preview, { charId: c.id, badge: false }) + '<span>' + c.label + '</span></button>').join('');
+    wrap.onclick = e => {
+      const b = e.target.closest('[data-char]');
+      if (!b) return;
+      S.char = b.dataset.char;
+      localStorage.setItem('landlord.char', S.char);
+      S._charKey = null;
+      paintCharPickers();
+      if (S.snap) render();
+    };
+  });
+  paintCharToggle();
 }
 
 function renderLobby() {
@@ -540,6 +818,7 @@ function renderLobby() {
     addBot.onclick = () => post('bot', { add: true });
   }
 
+  paintCharPickers();
   renderMapPicker();
   renderSettings();
 
@@ -551,9 +830,9 @@ function renderLobby() {
     : 'The host starts the game when everyone is in.';
 }
 
-/* Flat line art, one glyph per board, drawn at 44px inside the card. An
-   unknown icon name falls back to a plain map glyph so a new board file can
-   never leave an empty card. */
+/* Flat line art, one glyph per board, drawn in the middle of its mini
+   board. An unknown icon name falls back to a plain map glyph so a new
+   board file can never leave an empty card. */
 const MAP_ART = {
   globe: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">' +
     '<circle cx="24" cy="24" r="15"/><ellipse cx="24" cy="24" rx="6.6" ry="15"/>' +
@@ -561,9 +840,47 @@ const MAP_ART = {
   pyramids: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">' +
     '<path d="M4 37h40"/><path d="M16 37L25.5 14 35 37"/><path d="M25.5 37 33 22.5 40 37"/>' +
     '<path d="M11.5 37 17.5 26"/></svg>',
+  clover: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<circle cx="17" cy="17" r="7.5"/><circle cx="31" cy="17" r="7.5"/>' +
+    '<circle cx="17" cy="30" r="7.5"/><circle cx="31" cy="30" r="7.5"/>' +
+    '<path d="M24 30c0 6-2 9-6 12"/></svg>',
+  skull: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M13 36v-6c-3-2.4-5-6-5-10.4C8 11.6 15.2 6 24 6s16 5.6 16 13.6c0 4.4-2 8-5 10.4v6"/>' +
+    '<path d="M13 36h22M18 36v5M24 36v5M30 36v5"/>' +
+    '<circle cx="17.5" cy="21" r="3.4"/><circle cx="30.5" cy="21" r="3.4"/>' +
+    '<path d="M24 25l-2 4h4z"/></svg>',
+  temple: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M6 16L24 7l18 9"/><path d="M8 20h32"/>' +
+    '<path d="M12 20v15M19 20v15M29 20v15M36 20v15"/>' +
+    '<path d="M8 39h32M5 43h38"/></svg>',
   map: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">' +
     '<path d="M6 12l11-4 14 5 11-4v28l-11 4-14-5-11 4z"/><path d="M17 8v28M31 13v28"/></svg>'
 };
+
+/* Mini board from the map list's preview[40]: one cell per tile on the
+   11x11 perimeter, group colour muted into the board navy, corners and
+   special squares quiet, the map's glyph in the middle. No preview from
+   the server yet -> a plain muted ring, never a broken card. */
+function miniBoardHtml(m, big) {
+  const prev = (m && Array.isArray(m.preview) && m.preview.length === 40) ? m.preview : null;
+  let cells = '';
+  for (let i = 0; i < 40; i++) {
+    const pos = tileGridPos(i);
+    const cell = prev ? (prev[i] || {}) : {};
+    const corner = (i === 0 || i === 10 || i === 20 || i === 30);
+    const hex = (typeof cell.c === 'string' && /^#[0-9a-fA-F]{6}$/.test(cell.c)) ? cell.c : null;
+    let bg;
+    if (hex) bg = 'color-mix(in srgb, ' + hex + ' 62%, #232038)';
+    else if (corner) bg = '#17142c';
+    else if (cell.t === 'treasure' || cell.t === 'surprise') bg = '#332b52';
+    else if (cell.t === 'airport' || cell.t === 'utility' || cell.t === 'tax') bg = '#2b3350';
+    else bg = '#2a2547';
+    cells += '<i style="grid-row:' + pos.r + ';grid-column:' + pos.c + ';background:' + bg + '"></i>';
+  }
+  return '<span class="mini-board' + (big ? ' big' : '') + '" aria-hidden="true">' + cells +
+    '<span class="mini-centre">' + (MAP_ART[m.icon] || MAP_ART.map) +
+    (big ? '<b>' + esc(m.name) + '</b>' : '') + '</span></span>';
+}
 
 function renderMapPicker() {
   const snap = S.snap;
@@ -576,18 +893,53 @@ function renderMapPicker() {
   const chosen = maps.find(m => m.id === snap.mapId) || null;
   wrap.innerHTML = '<div class="map-cards">' + maps.map(m => {
     const on = m.id === snap.mapId;
-    return '<button class="map-card' + (on ? ' on' : '') + (isHost ? '' : ' locked') + '" data-map="' + esc(m.id) + '"' +
-      ' aria-pressed="' + (on ? 'true' : 'false') + '">' +
-      '<span class="map-art">' + (MAP_ART[m.icon] || MAP_ART.map) + '</span>' +
+    return '<div class="map-card' + (on ? ' on' : '') + (isHost ? '' : ' locked') + '">' +
+      '<button class="map-main" data-map="' + esc(m.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '"' +
+      ' aria-label="' + esc(m.name) + (on ? ', selected' : '') + '">' +
+      miniBoardHtml(m, false) +
       '<span class="map-name">' + esc(m.name) + '</span>' +
       '<span class="map-sub">' + esc(m.tagline || '') + '</span>' +
+      '</button>' +
+      '<button class="map-preview-btn" data-map-preview="' + esc(m.id) + '">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>' +
+      'Preview</button>' +
       (on ? '<span class="map-tick" aria-hidden="true">\u2713</span>' : '') +
-      '</button>';
+      '</div>';
   }).join('') + '</div>' +
     (chosen && chosen.pricingNote ? '<p class="map-note">' + esc(chosen.pricingNote) + '</p>' : '');
   wrap.querySelectorAll('[data-map]').forEach(b => {
-    b.onclick = () => { if (isHost) post('map', { mapId: b.dataset.map }); };
+    b.onclick = () => {
+      if (isHost) post('map', { mapId: b.dataset.map });
+      else openMapPreview(b.dataset.map);
+    };
   });
+  wrap.querySelectorAll('[data-map-preview]').forEach(b => {
+    b.onclick = () => openMapPreview(b.dataset.mapPreview);
+  });
+}
+
+function openMapPreview(mapId) {
+  const snap = S.snap;
+  if (!snap) return;
+  const m = (snap.maps || []).find(x => x.id === mapId);
+  if (!m) return;
+  const isHost = snap.you === snap.hostId;
+  const on = m.id === snap.mapId;
+  openModal('mappreview',
+    '<div class="modal-head"><div style="flex:1">' +
+    '<div class="modal-sub" style="text-transform:uppercase;letter-spacing:2px;font-size:11px">Board preview</div>' +
+    '<div class="modal-title">' + esc(m.name) + '</div>' +
+    (m.tagline ? '<div class="modal-sub">' + esc(m.tagline) + '</div>' : '') +
+    '</div><button class="modal-close" data-close="1" aria-label="Close">\u00d7</button></div>' +
+    '<div class="map-preview-wrap">' + miniBoardHtml(m, true) + '</div>' +
+    (m.pricingNote ? '<p class="map-note">' + esc(m.pricingNote) + '</p>' : '') +
+    '<div class="modal-actions">' +
+    (on
+      ? '<button class="btn primary" data-close="1">\u2713 Selected</button>'
+      : isHost
+        ? '<button class="btn primary" data-map-select="' + esc(m.id) + '">Select this board</button>'
+        : '<button class="btn" data-close="1">The host picks the board</button>') +
+    '</div>');
 }
 
 function renderSettings() {
@@ -652,7 +1004,7 @@ function handleEvent(ev) {
       break;
     case 'rent':
       cue('rent');
-      flyRent(ev.playerId, ev.toId);
+      flyRent(ev.playerId, ev.toId, ev.amount);
       break;
     case 'build':
       cue('build');
@@ -669,22 +1021,33 @@ function handleEvent(ev) {
     case 'buyok':
       cue('buy');
       toast('Bought.');
+      flashTile(ev.tileIdx, 'bought');
       break;
     case 'auctionwon':
+      cue('coin');
       toast(nameOf(ev.playerId) + ' wins the auction for $' + ev.amount + '.');
       break;
+    case 'debt':
+      if (ev.playerId === me) toast('You are $' + ev.amount + ' short. Mortgage, sell, or trade for cash.', true);
+      else toast(nameOf(ev.playerId) + ' is $' + ev.amount + ' short.', true);
+      break;
     case 'trade':
-      if (ev.toId === me) toast(nameOf(ev.playerId) + ' wants to trade with you.');
+      if (ev.toId === me) { cue('turn'); toast(nameOf(ev.playerId) + ' wants to trade with you.'); }
       break;
     case 'tradeaccepted':
+      cue('coin');
       toast('Trade done.');
       break;
     case 'tradedeclined':
       toast('Trade declined.');
       break;
-    case 'bankrupt':
+    case 'bankrupt': {
+      cue('door');
       toast(nameOf(ev.playerId) + ' is bankrupt.', true);
+      const tok = S.tokenEls[ev.playerId];
+      if (tok && !REDUCED) { tok.classList.add('falling'); setTimeout(() => tok.classList.remove('falling'), 900); }
       break;
+    }
     case 'jail':
       cue('door');
       if (ev.playerId === me) toast('You are in Prison. Roll doubles or pay the fine.');
@@ -754,7 +1117,9 @@ function showCardBubble(deck, text) {
   // the bubble belongs in the empty middle of the board: anchoring it beside
   // the drawn tile covered the ring tiles on the left column
   const layout = boardLayout();
-  el.classList.add('show');
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show', 'flip-in');
   if (layout) {
     const ringX = layout.tiles[0] ? layout.tiles[0].w : 60;
     const ringY = layout.tiles[0] ? layout.tiles[0].h : 60;
@@ -796,6 +1161,74 @@ function showCard(deck, text, who) {
   cardTimer = setTimeout(() => { if (S.modalKind === 'card') closeModal(); }, 6000);
 }
 
+/* A bought/built tile flashes once so the eye lands on what changed. */
+function flashTile(idx, cls) {
+  if (idx == null || REDUCED) return;
+  const el = S.tileEls[idx];
+  if (!el) return;
+  el.classList.remove(cls || 'bought');
+  void el.offsetWidth;
+  el.classList.add(cls || 'bought');
+  setTimeout(() => el.classList.remove(cls || 'bought'), 750);
+}
+
+/* Lightweight win confetti: a few dozen CSS pieces, transform/opacity only. */
+function confetti() {
+  if (REDUCED || S._confettiDone) return;
+  S._confettiDone = true;
+  let layer = $('#confetti-layer');
+  if (!layer) { layer = document.createElement('div'); layer.id = 'confetti-layer'; document.body.appendChild(layer); }
+  const colours = ['#ffd166', '#ff5d6c', '#57c8ff', '#3ecf6e', '#a78bfa', '#ff9db0'];
+  for (let i = 0; i < 70; i++) {
+    const bit = document.createElement('i');
+    bit.className = 'confetti-bit';
+    bit.style.left = (Math.random() * 100) + 'vw';
+    bit.style.background = colours[i % colours.length];
+    bit.style.animationDelay = (Math.random() * 0.7) + 's';
+    bit.style.animationDuration = (2.2 + Math.random() * 1.6) + 's';
+    bit.style.setProperty('--drift', (Math.random() * 160 - 80) + 'px');
+    bit.style.setProperty('--spin', (Math.random() * 720 - 360) + 'deg');
+    if (i % 3 === 0) bit.style.borderRadius = '50%';
+    layer.appendChild(bit);
+  }
+  setTimeout(() => { layer.innerHTML = ''; }, 4800);
+}
+
+/* Incoming trade: a slide-in banner above the action sheet, never a modal
+   hijack. Tap it (or the Trade button badge) to open the offer. */
+function renderTradeBanner() {
+  const banner = $('#trade-banner');
+  if (!banner || !S.snap || !S.snap.game) return;
+  const g = S.snap.game;
+  const inc = g.trades.filter(t => t.toId === S.snap.you);
+  const floatBadge = $('#trade-float-badge');
+  if (floatBadge) {
+    floatBadge.textContent = String(inc.length);
+    floatBadge.classList.toggle('hidden', !inc.length);
+  }
+  const btnSide = $('#btn-side');
+  if (btnSide) btnSide.classList.toggle('has-offer', !!inc.length);
+  if (!inc.length || S.tradeBannerDismissed === inc[0].id || S.modalKind === 'trade') {
+    banner.classList.remove('show');
+    if (!inc.length) S._bannerKey = null;
+    return;
+  }
+  const from = g.players.find(x => x.id === inc[0].fromId);
+  const bannerKey = inc[0].id + '|' + (from ? from.name + from.color : '');
+  if (S._bannerKey === bannerKey && banner.classList.contains('show')) return;
+  S._bannerKey = bannerKey;
+  banner.innerHTML =
+    '<button class="tb-main" id="trade-banner-open">' + (from ? faceHtml(from) : '') +
+    '<span><b>' + esc(from ? from.name : 'Someone') + '</b> wants to trade<small>Tap to view the offer</small></span>' +
+    '<span class="tb-view">View</span></button>' +
+    '<button class="tb-x" id="trade-banner-x" aria-label="Dismiss trade offer">&times;</button>';
+  banner.classList.add('show');
+  const open = $('#trade-banner-open');
+  if (open) open.onclick = () => openTradeView(inc[0].id);
+  const x = $('#trade-banner-x');
+  if (x) x.onclick = () => { S.tradeBannerDismissed = inc[0].id; banner.classList.remove('show'); };
+}
+
 /* ---------------- clock ---------------- */
 
 function tickClock() {
@@ -813,7 +1246,20 @@ function tickClock() {
   }
   const auctionClock = $('#auction-clock');
   if (auctionClock && g.auction) {
-    auctionClock.textContent = Math.max(0, Math.round((g.auction.endsAt - Date.now()) / 1000)) + 's';
+    const leftMs = Math.max(0, g.auction.endsAt - Date.now());
+    const leftS = Math.ceil(leftMs / 1000);
+    auctionClock.textContent = leftS + 's';
+    const card = $('#modal-card');
+    if (card) card.classList.toggle('auction-urgent', leftMs <= 5000);
+    const bar = $('#auction-bar-fill');
+    if (bar) {
+      if (!S.auctionSpan || S.auctionSpanFor !== g.auction.tileIdx + ':' + g.auction.high) {
+        S.auctionSpanFor = g.auction.tileIdx + ':' + g.auction.high;
+        S.auctionSpan = Math.max(leftMs, 1000);
+      }
+      bar.style.transform = 'scaleX(' + Math.max(0, Math.min(1, leftMs / S.auctionSpan)) + ')';
+    }
+    if (leftS <= 3 && leftS > 0 && S._auctionTickS !== leftS) { S._auctionTickS = leftS; cue('tick', { rate: 1.6 }); }
   }
 }
 
@@ -840,8 +1286,8 @@ const SVG = {
   surprise: '<svg viewBox="0 0 24 24"><path d="M12 2.4c-4 0-7 2.8-7 6.3 0 .95.72 1.66 1.62 1.66s1.62-.71 1.62-1.66c0-1.75 1.6-3 3.76-3s3.76 1.25 3.76 3c0 1.55-.95 2.25-2.4 3.15-1.6 1-2.6 2-2.6 3.9v.6c0 .9.7 1.6 1.6 1.6s1.6-.7 1.6-1.6c0-1 .5-1.4 1.8-2.3 1.8-1.2 3.2-2.5 3.2-5.1 0-3.5-3-6.3-7-6.3z" fill="#ff6ba8"/><circle cx="12" cy="19.7" r="1.95" fill="#ff6ba8"/></svg>',
   treasure: '<svg viewBox="0 0 24 24"><rect x="2.6" y="9.2" width="18.8" height="11.6" rx="2.2" fill="#b46f1e"/><path d="M2.6 11.4a2.2 2.2 0 0 1 2.2-2.2h14.4a2.2 2.2 0 0 1 2.2 2.2V13H2.6z" fill="#f0a93c"/><rect x="2.6" y="13" width="18.8" height="1.7" fill="#7d470f"/><rect x="10" y="11.8" width="4" height="5.2" rx="1.1" fill="#ffe07a"/><circle cx="12" cy="14.1" r=".95" fill="#7d470f"/></svg>',
   tax: '<svg viewBox="0 0 24 24"><path d="M5 2.6h14v18.8l-2.35-1.65L14.3 21.4 12 19.75 9.7 21.4l-2.35-1.65L5 21.4z" fill="#ece7ff"/><rect x="7.8" y="6" width="8.4" height="1.7" rx=".85" fill="#7b6bb5"/><rect x="7.8" y="9.6" width="8.4" height="1.7" rx=".85" fill="#7b6bb5"/><rect x="7.8" y="13.2" width="5" height="1.7" rx=".85" fill="#7b6bb5"/></svg>',
-  // Go to prison: one clean white mark, no red bars
-  gotojail: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="12.4" height="18" rx="1.8" fill="none" stroke="#ffffff" stroke-width="2"/><path d="M6.6 3v18M10.2 3v18" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round"/><path d="M18.4 8.2l3 3.8-3 3.8" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  // Go to prison: a plain white skull, like the reference corner
+  gotojail: '<svg viewBox="0 0 24 24" fill="none" stroke="#f2eefc" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 17.5v-3C5 13.2 4 11.3 4 9 4 5.4 7.6 2.8 12 2.8S20 5.4 20 9c0 2.3-1 4.2-2.5 5.5v3"/><path d="M6.5 17.5h11M9 17.5v3M12 17.5v3M15 17.5v3"/><circle cx="8.8" cy="10.5" r="1.7" fill="#f2eefc" stroke="none"/><circle cx="15.2" cy="10.5" r="1.7" fill="#f2eefc" stroke="none"/><path d="M12 13l-1 2h2z" fill="#f2eefc" stroke="none"/></svg>'
 };
 const CORNER_ICON = { go: SVG.go, jail: SVG.jail, vacation: SVG.vacation, gotojail: SVG.gotojail };
 const KIND_ICON = { airport: SVG.airport, utility: SVG.utility, surprise: SVG.surprise, treasure: SVG.treasure, tax: SVG.tax };
@@ -939,32 +1385,54 @@ function rgba(hex, a) {
 const CORNER_LABEL = { go: 'START', jail: 'In Prison', vacation: 'Vacation', gotojail: 'Go to prison' };
 function cornerLabel(type) { return CORNER_LABEL[type] || ''; }
 
-function tileBgUrl(g, t) {
-  const grp = t.group ? g.groups[t.group] : null;
-  if (grp && grp.flag) return '/flags/' + grp.flag + '.svg';
-  return '';
-}
-
-const SPECIAL_LABEL = { treasure: 'Treasure', surprise: 'Surprise', tax: 'Tax' };
-
-// The price sits in a pill at the bottom of the tile. Unowned, it carries the
-// country colour; owned, it fills with the owner's colour.
-function pillColour(g, t, owner) {
-  if (owner) return owner.color;
-  if (t.type === 'property') return groupColor(g, t);
-  if (t.type === 'airport') return '#cfc7e8';
-  if (t.type === 'utility') return '#8fe3c4';
-  if (t.type === 'tax') return '#c8555f';
-  return null;
-}
-
-// White on a dark pill, near-black on a light one.
+// White on a dark colour, near-black on a light one (deed banner).
 function readableOn(hex) {
   const h = String(hex || '').replace('#', '');
   if (h.length !== 6) return '#ffffff';
   const n = parseInt(h, 16);
   const lum = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
   return lum > 168 ? '#171128' : '#ffffff';
+}
+
+/* Full names, always. Side tiles run the name vertically along the tile
+   (the Richup way) so "Manchester" fits whole; top/bottom names wrap at
+   the space and shrink a touch. No SALVA, no TREA-SURE, no VENI-CE. */
+const TILE_SHORT = {
+  'Water Company': 'Water Co.', 'Power Company': 'Power Co.',
+  'Christ the Redeemer': 'Christ Redeemer', 'Great Wall of China': 'Great Wall',
+  'Pyramids of Giza': 'Pyramids', 'Statue of Liberty': 'Liberty',
+  'Sydney Opera House': 'Opera House', 'Sagrada Família': 'Sagrada',
+  'San Francisco': 'San Francisco', 'Earnings Tax': 'Earnings Tax',
+  'JFK Airport': 'JFK', 'MUC Airport': 'MUC', 'CDG Airport': 'CDG',
+  'TLV Airport': 'TLV', 'Premium Tax': 'Premium',
+  'Neuschwanstein': 'Neuschwan.'
+};
+function shortTileName(t) {
+  const n = String(t.name || '');
+  if (TILE_SHORT[n]) return TILE_SHORT[n];
+  // airport tiles carry a plane icon; the code alone is the readable name
+  if (t.type === 'airport') return n.replace(/ Airport$/, '');
+  return n;
+}
+
+/* Buildings, Richup-minimal: ONE small white house glyph with the count
+   beside it (house x3), or one white hotel glyph. It sits on the tile's
+   outer edge where the price pill was - no fanned houses, no pill
+   spilling over the neighbours, name and flag coin untouched. */
+const HOUSE_GLYPH = '<svg class="house-glyph" viewBox="0 0 24 24" aria-hidden="true">' +
+  '<path d="M12 2.8 22 11.6h-2.8V21h-5v-5.6H9.8V21h-5v-9.4H2z" fill="#ffffff"/></svg>';
+const HOTEL_GLYPH = '<svg class="hotel-glyph" viewBox="0 0 24 24" aria-hidden="true">' +
+  '<path d="M5 21V5.5A1.5 1.5 0 0 1 6.5 4h11A1.5 1.5 0 0 1 19 5.5V21h-4.6v-4.4H9.6V21z" fill="#ffffff"/>' +
+  '<rect x="8" y="7" width="2.6" height="2.6" fill="#2a2547"/><rect x="13.4" y="7" width="2.6" height="2.6" fill="#2a2547"/>' +
+  '<rect x="8" y="11.4" width="2.6" height="2.6" fill="#2a2547"/><rect x="13.4" y="11.4" width="2.6" height="2.6" fill="#2a2547"/></svg>';
+function housesHtml(t) {
+  if (!t.houses) return '';
+  if (t.houses === 5) {
+    return '<div class="houses hotel-wrap" title="Hotel">' + HOTEL_GLYPH + '</div>';
+  }
+  const n = t.houses;
+  return '<div class="houses" title="' + n + (n === 1 ? ' house' : ' houses') + '">' +
+    HOUSE_GLYPH + (n > 1 ? '<b>&times;' + n + '</b>' : '') + '</div>';
 }
 
 function updateTiles() {
@@ -982,7 +1450,9 @@ function updateTiles() {
       (t.houses > 0 ? ' has-houses' : '') + (isCorner ? ' corner' : '');
     el.style.setProperty('--g', color);
     el.style.setProperty('--owner', owner ? owner.color : 'transparent');
-    // a new building drops onto its tile instead of appearing
+    el.title = t.name + (owner ? ' \u00b7 owned by ' + owner.name : '') +
+      (t.mortgaged ? ' \u00b7 mortgaged' : '');
+    // a new building settles onto its tile instead of appearing
     S.houses = S.houses || {};
     const had = S.houses[i];
     if (had !== undefined && t.houses > had) {
@@ -995,99 +1465,81 @@ function updateTiles() {
     S.houses[i] = t.houses;
 
     let html = '';
-    const bg = tileBgUrl(g, t);
-    if (bg && !isCorner) html += '<div class="tbg" style="background-image:url(' + esc(bg) + ')"></div>';
-
     if (isCorner) {
       el.classList.add('c' + i);
       // Prison keeps its passing-by lane along the outer edge
       if (t.type === 'jail') html += '<div class="clane">Passing by</div>';
       html += '<div class="cico">' + (CORNER_ICON[t.type] || '') + '</div>';
       html += '<div class="clabel">' + esc(cornerLabel(t.type)) + '</div>';
-      // The real board shows the money sitting on Vacation ("$550 on hold").
+      // The money sitting on Vacation, as one quiet pill.
       if (t.type === 'vacation' && g.pot > 0) {
         html += '<div class="csub">' + esc(cur) + g.pot + '</div>';
       }
     } else {
-      // only a country flag is a coin straddling the edge; every other kind
-      // draws its icon flat inside the tile
+      /* Calm tile, three things only: a small grey price pill on the outer
+         edge ("280$"), the full name, and the flag coin on the inner edge.
+         Ownership is the tile washed in the owner's colour (CSS) - no
+         initial badge, no character dot, no coloured strip. */
+      let pill = '';
+      if (t.price) pill = t.price + esc(cur);
+      else if (t.percent) pill = '%' + t.percent;
+      else if (t.amount) pill = t.amount + esc(cur);
+      if (pill) html += '<div class="tprice"><span>' + pill + '</span></div>';
+
       if (t.type === 'property') {
-        const coin = tileArt(g, t) || '<span class="glyph">' + esc(shortCode(t.name)) + '</span>';
+        const coin = tileArt(g, t) || '<span class="glyph">' + MAP_ART.temple + '</span>';
         html += '<div class="tflag">' + coin + '</div>';
       } else {
         html += '<div class="tico">' + kindIcon(t) + '</div>';
       }
-      html += '<div class="tname"><span>' + esc(t.name) + '</span></div>';
-
-      let price = '';
-      if (t.price) price = t.price + '<i>' + esc(cur) + '</i>';
-      else if (t.percent) price = t.percent + '<i>%</i>';
-      else if (t.amount) price = t.amount + '<i>' + esc(cur) + '</i>';
-      // An owned tile reads as owned first: it is tinted and carries no price
-      // at all, the way the real board does it.
-      if (price && !owner) {
-        html += '<div class="tprice"><span>' + price + '</span></div>';
-      }
+      html += '<div class="tname"><span>' + esc(shortTileName(t)) + '</span></div>';
+      if (t.mortgaged) html += '<div class="mort-tag">mortgaged</div>';
     }
 
-    if (t.houses > 0) {
-      // One badge carrying the level, the way the real board does it: a house
-      // glyph with x1..x4, and a different glyph once it becomes a hotel.
-      html += '<div class="houses">' +
-        (t.houses === 5 ? '<svg class="hotel" viewBox="0 0 14 12" aria-hidden="true">' +
-          '<path d="M7 0.5 L13.2 5.1 V11.5 H0.8 V5.1 Z" fill="#ff5d6c"/>' +
-          '<rect x="2.9" y="6.9" width="2.1" height="2.1" fill="#3a0f18"/>' +
-          '<rect x="6" y="6.9" width="2.1" height="2.1" fill="#3a0f18"/>' +
-          '<rect x="9.1" y="6.9" width="2.1" height="2.1" fill="#3a0f18"/>' +
-          '<rect x="5.6" y="9.4" width="2.8" height="2.1" fill="#3a0f18"/>' +
-          '</svg>' : '<i></i><b>&times;' + t.houses + '</b>') +
-        '</div>';
-    }
-    if (t.mortgaged) html += '<div class="mort">M</div>';
+    html += housesHtml(t);
     el.innerHTML = html;
   }
   fitTileNames();
 }
 
-/* No name is ever allowed to be cut. Start at the stylesheet size and step
-   down until the whole word fits its box, so "San Francisco" and
-   "Power Company" shrink instead of turning into "San Franc...". */
+/* No name is ever cut or hyphenated. The stylesheet sets the size; this
+   only shrinks a long name until the whole word fits its box - side names
+   run vertically along the tile and may wrap into a second column
+   ("San Francisco"), top/bottom names wrap at the space ("Water
+   Company"). A single long word ("Constantine") shrinks, never breaks. */
 function fitOneName(box) {
   const span = box.querySelector('span');
   if (!span) return;
   span.style.fontSize = '';
-  // measure the text itself, not the clamped box: on the side columns the
-  // span is capped at the box height, which hides the overflow
-  const prevMaxH = span.style.maxHeight;
-  const prevMaxW = span.style.maxWidth;
-  span.style.maxHeight = 'none';
-  span.style.maxWidth = 'none';
-  let size = parseFloat(getComputedStyle(span).fontSize) || 8;
-  // deterministic pre-size: a long single word has no break opportunity, and
-  // the measured loop can miss it, so cap by character count up front
-  const chars = (span.textContent || '').trim().length;
-  const vertical = getComputedStyle(span).writingMode.indexOf('vertical') === 0;
-  if (chars > 0 && vertical) {
-    // side columns: the name runs down the tile and may wrap into a second
-    // column, so the cap allows two columns before it starts shrinking
-    const room = box.clientHeight - 2;
-    const cap = (room * 2) / (chars * 0.70);
-    size = Math.max(3.0, Math.min(size, cap));
-    span.style.fontSize = size + 'px';
-  }
-  // top and bottom rows may wrap onto a second line, which keeps a long name
-  // like "Earnings Tax" at a readable size instead of shrinking it to a
-  // single-line 3px whisper; the loop below stops as soon as it fits
+  span.style.transform = '';
+  const cs = getComputedStyle(span);
+  const base = parseFloat(cs.fontSize) || 9;
+  const text = (span.textContent || '').trim();
+  if (!text) return;
+  const vertical = cs.writingMode.indexOf('vertical') === 0;
+  const COND = 0.85; // stylesheet scaleX/scaleY
+  /* Fit against the real layout, not a canvas estimate: canvas metrics
+     disagreed with the rendered glyphs and long names clipped. Shrink
+     stepwise until the rendered text (after condensing) fits its box.
+     Only long names shrink; short names keep the stylesheet size. */
+  // the tile clips, not the name box (the box can be wider than the tile),
+  // so the rendered text must fit the tile itself with a small margin
+  const tile = box.closest('.tile');
+  const maxW = Math.min(box.clientWidth, tile ? tile.clientWidth - 3 : box.clientWidth);
+  const maxH = Math.min(box.clientHeight, tile ? tile.clientHeight - 3 : box.clientHeight);
+  const fits = () => vertical
+    ? (span.scrollHeight * COND <= maxH &&
+       span.scrollWidth <= box.clientWidth + 1)
+    : (span.scrollWidth * COND <= maxW &&
+       span.scrollHeight <= box.clientHeight + 1);
+  let size = base;
+  span.style.fontSize = size.toFixed(2) + 'px';
   let guard = 0;
-  const over = () => span.scrollHeight > box.clientHeight + 0.5 ||
-                     span.scrollWidth > box.clientWidth + 0.5;
-  while (over() && size > 2.6 && guard < 120) {
-    size -= 0.2;
-    span.style.fontSize = size + 'px';
+  while (!fits() && size > 5.2 && guard < 40) {
+    size *= 0.94;
+    span.style.fontSize = size.toFixed(2) + 'px';
     guard += 1;
   }
-  span.style.maxHeight = prevMaxH;
-  span.style.maxWidth = prevMaxW;
 }
 
 window.addEventListener('resize', () => {
@@ -1097,6 +1549,10 @@ window.addEventListener('resize', () => {
 });
 
 let fitRetries = 0;
+// glyph widths change when webfonts land; refit once they are in
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => { fitRetries = 0; fitTileNames(); });
+}
 function fitTileNames() {
   const g = S.snap && S.snap.game;
   if (!g) return;
@@ -1118,7 +1574,7 @@ function fitTileNames() {
 }
 
 function faceHtml(p, cls) {
-  return '<div class="' + (cls || 'face') + '" style="--pc:' + p.color + '"><i></i><i></i></div>';
+  return '<div class="' + (cls || 'face') + ' char-face" style="--pc:' + p.color + '">' + charSvg(p, { badge: false }) + '</div>';
 }
 
 function renderPlayersBar() {
@@ -1135,7 +1591,7 @@ function renderPlayersBar() {
     const p = g.players.find(x => x.id === id);
     if (!p) return '';
     const turn = g.turnPlayerId === p.id && g.phase !== 'over';
-    return '<div class="pbar-item' + (turn ? ' turn' : '') + (p.bankrupt ? ' out' : '') + '" data-player="' + p.id + '">' +
+    return '<div class="pbar-item' + (turn ? ' turn' : '') + (turn && S.turnJustChanged ? ' just-turn' : '') + (p.bankrupt ? ' out' : '') + (p.money < 0 ? ' in-debt' : '') + '" data-player="' + p.id + '" style="--pc:' + p.color + '">' +
       faceHtml(p) +
       '<span class="who">' + esc(p.name) + '</span>' +
       '<span class="cash' + (p.money < 0 ? ' neg' : '') + '" data-money="' + p.id + '">$' + p.money + '</span></div>';
@@ -1151,25 +1607,31 @@ function animateMoneyBar(g) {
     const el = document.querySelector('[data-money="' + id + '"]');
     if (!p || !el) return;
     const from = S.moneyShown[id];
-    S.moneyShown[id] = p.money;
-    if (from === undefined || from === p.money) return;
+    if (from === undefined) { S.moneyShown[id] = p.money; return; }
+    if (from === p.money) return;
     const delta = p.money - from;
     const start = performance.now();
-    const dur = 380;
+    // bigger swings count a little longer, small ones stay snappy
+    const dur = Math.min(650, 300 + Math.abs(delta) * 0.35);
     // a quiet tick under the count, the way a till counts out notes
     let lastTick = 0;
     const step = now => {
       const k = Math.min(1, (now - start) / dur);
       const ease = 1 - Math.pow(1 - k, 3);
       const v = Math.round(from + delta * ease);
+      // remember where the count got to: a re-render mid-count (the bar is
+      // rebuilt on every snapshot) resumes from here instead of jumping
+      S.moneyShown[id] = v;
       el.textContent = '$' + v;
       if (now - lastTick > 90) { lastTick = now; cue('tick', { rate: 1.5, gain: 0.35 }); }
       if (k < 1) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
     // the delta, with its minus, floats under the chip and fades: the same
-    // thing the reference does under its cash chips
-    if (delta) floatMoney(id, delta);
+    // thing the reference does under its cash chips. Once per balance, so a
+    // resumed count does not float the remainder as a second delta.
+    S.moneyFloated = S.moneyFloated || {};
+    if (delta && S.moneyFloated[id] !== p.money) { S.moneyFloated[id] = p.money; floatMoney(id, delta); }
   });
 }
 
@@ -1185,7 +1647,7 @@ function floatMoney(playerId, delta) {
   if (!layer) { layer = document.createElement('div'); layer.id = 'float-layer'; document.body.appendChild(layer); }
   const el = document.createElement('div');
   el.className = 'money-float ' + (delta > 0 ? 'up' : 'down');
-  el.textContent = (delta > 0 ? '+$' : '-$') + Math.abs(delta);
+  el.innerHTML = '<i class="mf-coin"></i>' + (delta > 0 ? '+$' : '-$') + Math.abs(delta);
   el.style.left = (r.left + r.width / 2) + 'px';
   el.style.top = (r.top - 4) + 'px';
   layer.appendChild(el);
@@ -1246,11 +1708,14 @@ function ensureTokens() {
       layer.appendChild(el);
       S.tokenEls[p.id] = el;
     }
-    if (el.dataset.color !== p.color) {
-      el.dataset.color = p.color;
-      el.innerHTML = tokenSvg(p.color);
+    const sig = p.color + '|' + charFor(p) + '|' + (p.name || '') + '|' + (p.bankrupt ? 'out' : 'in');
+    if (el.dataset.sig !== sig) {
+      el.dataset.sig = sig;
+      el.innerHTML = '<span class="token-shadow"></span><span class="token-body">' + charSvg(p, { badge: false }) + '</span>' +
+        (p.bankrupt ? '<span class="token-x">&times;</span>' : '');
     }
     el.classList.toggle('out', !!p.bankrupt);
+    el.classList.toggle('mine', p.id === S.snap.you);
     el.classList.toggle('active', g.turnPlayerId === p.id && g.phase !== 'over');
   });
 }
@@ -1292,31 +1757,16 @@ function mixHex(hex, other, k) {
   return '#' + ((1 << 24) + (ch(16) << 16) + (ch(8) << 8) + ch(0)).toString(16).slice(1);
 }
 
-let tokenSeq = 0;
-function tokenSvg(color) {
-  tokenSeq += 1;
-  const id = 'tg' + tokenSeq;
-  const hi = mixHex(color, '#ffffff', 0.55);
-  const lo = mixHex(color, '#000000', 0.42);
-  return '<svg class="tsvg" viewBox="0 0 40 40" aria-hidden="true">' +
-    '<defs><radialGradient id="' + id + '" cx="34%" cy="24%" r="82%">' +
-    '<stop offset="0%" stop-color="' + hi + '"/>' +
-    '<stop offset="48%" stop-color="' + color + '"/>' +
-    '<stop offset="100%" stop-color="' + lo + '"/>' +
-    '</radialGradient></defs>' +
-    '<circle class="tbody" cx="20" cy="20" r="19.2" fill="url(#' + id + ')"/>' +
-    '<ellipse cx="13.6" cy="16.4" rx="4.7" ry="5.3" fill="#fff"/>' +
-    '<ellipse cx="26.4" cy="16.4" rx="4.7" ry="5.3" fill="#fff"/>' +
-    '<circle cx="14.4" cy="18.1" r="2.4" fill="#171128"/>' +
-    '<circle cx="27.2" cy="18.1" r="2.4" fill="#171128"/>' +
-    '</svg>';
+function tokenSvg(p) {
+  return charSvg(typeof p === 'object' ? p : { color: p, name: '?' });
 }
 
 function tokenSize(tileW, tileH) {
-  // 32 to 40 percent of the tile's shorter side: big enough to spot, small
-  // enough that several sit together without burying the tile
+  // A clean disc that does not swallow the tile's name: ~68% of the tile's
+  // shorter side (about 20px on a 360px phone, 24px at 430px). Stacks
+  // still shrink to their grid cell.
   const short = Math.min(tileW || 0, tileH || tileW || 0) || 0;
-  return Math.max(9, Math.round(short * 0.36));
+  return Math.max(14, Math.min(24, Math.round(short * 0.54)));
 }
 
 /* Tile geometry is measured once per layout, from rectangles relative to the
@@ -1362,7 +1812,7 @@ function placeToken(el, tileEl, idx, count) {
     const size_ = Math.min(innerW / c, innerH / r);
     if (size_ > cell) { cell = size_; cols = c; rows = r; }
   }
-  const size = Math.max(8, Math.min(tokenSize(w, h), Math.floor(cell * 0.94)));
+  const size = Math.max(13, Math.min(tokenSize(w, h), Math.floor(cell)));
   el.style.width = size + 'px';
   el.style.height = size + 'px';
   const col = idx % cols, row = Math.floor(idx / cols);
@@ -1399,7 +1849,7 @@ function animateMove(move, done) {
   const sheet = $('#action-sheet');
   if (sheet) sheet.classList.add('walking');
   const startedAt = performance.now();
-  const body = el.firstElementChild;
+  const body = el.querySelector('.token-body') || el.firstElementChild;
   const n = S.snap && S.snap.game ? S.snap.game.tiles.length : 40;
   let done_ = false;
   const finish = () => {
@@ -1443,8 +1893,9 @@ function animateMove(move, done) {
         if (per >= 80 || k % 2 === 0) cue('tick', { rate: 0.94 + (k % 4) * 0.045 });
         if (body && body.animate) {
           body.animate([
-            { transform: 'translateY(0) scale(1)' },
-            { transform: 'translateY(-32%) scale(1.08)' },
+            { transform: 'translateY(0) scale(1.12,.88)' },
+            { transform: 'translateY(-42%) scale(1.06,1.1)' },
+            { transform: 'translateY(0) scale(1.14,.86)', offset: 0.82 },
             { transform: 'translateY(0) scale(1)' }
           ], { duration: per, easing: 'ease-out' });
         }
@@ -1463,12 +1914,16 @@ function tumbleDice() {
   const box = $('#center-dice');
   if (!box || REDUCED) return;
   cue('roll');
+  box.classList.add('tumbling');
   clearInterval(diceTumble);
   const start = performance.now();
   diceTumble = setInterval(() => {
     if (performance.now() - start > 430) {
       clearInterval(diceTumble);
       diceTumble = null;
+      box.classList.remove('tumbling');
+      box.classList.add('settled');
+      setTimeout(() => box.classList.remove('settled'), 380);
       renderDice();
       cue('throw');
       return;
@@ -1478,7 +1933,7 @@ function tumbleDice() {
 }
 
 /* Rent: a few coins travel from the payer's token to the owner's. */
-function flyRent(fromId, toId) {
+function flyRent(fromId, toId, amount) {
   if (REDUCED) return;
   const a = S.tokenEls[fromId], b = S.tokenEls[toId];
   const layer = $('#fx-layer');
@@ -1486,7 +1941,7 @@ function flyRent(fromId, toId) {
   const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(), rl = layer.getBoundingClientRect();
   const x0 = ra.left - rl.left + ra.width / 2, y0 = ra.top - rl.top + ra.height / 2;
   const x1 = rb.left - rl.left + rb.width / 2, y1 = rb.top - rl.top + rb.height / 2;
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     const c = document.createElement('i');
     c.className = 'coin-fly';
     c.style.left = (x0 - 7) + 'px';
@@ -1499,6 +1954,21 @@ function flyRent(fromId, toId) {
       { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.7)', opacity: 0 }
     ], { duration: 460, delay: i * 45, easing: 'cubic-bezier(.35,0,.45,1)', fill: 'forwards' });
     anim.onfinish = () => c.remove();
+  }
+  if (amount) {
+    const lab = document.createElement('div');
+    lab.className = 'rent-label';
+    lab.textContent = '-$' + amount;
+    lab.style.left = x0 + 'px';
+    lab.style.top = (y0 - 16) + 'px';
+    layer.appendChild(lab);
+    const dx = x1 - x0, dy = y1 - y0;
+    const anim = lab.animate([
+      { transform: 'translate(-50%,0) scale(.8)', opacity: 0 },
+      { transform: 'translate(calc(-50% + ' + dx * 0.5 + 'px),' + (dy * 0.5 - 22) + 'px) scale(1.15)', opacity: 1, offset: 0.45 },
+      { transform: 'translate(calc(-50% + ' + dx + 'px),' + dy + 'px) scale(.9)', opacity: 0 }
+    ], { duration: 720, easing: 'cubic-bezier(.35,0,.45,1)', fill: 'forwards' });
+    anim.onfinish = () => lab.remove();
   }
 }
 
@@ -1603,7 +2073,7 @@ function renderCenter() {
   if (boardLog) {
     // newest first, like the reference: the last thing that happened is the
     // first thing you read, and every line about a player carries their face
-    const lines = g.log.slice(-60).reverse();
+    const lines = g.log.slice(-5).reverse();
     const newestId = lines.length ? lines[0].id : null;
     const freshId = (newestId !== null && S.lastLogId !== undefined && newestId !== S.lastLogId) ? newestId : null;
     S.lastLogId = newestId;
@@ -1664,15 +2134,22 @@ function renderActions() {
     const isHost = snap.you === snap.hostId;
     parts.push('<button class="btn primary grow" data-act="' + (isHost ? 'restart' : 'none') + '">' + (isHost ? 'Back to lobby' : 'Game over') + '</button>');
   } else if (g.debt && g.debt.playerId === snap.you) {
-    const canPay = me.money >= g.debt.amount;
-    parts.push('<button class="btn good" data-act="payDebt"' + (canPay ? '' : ' disabled') + '>Pay $' + g.debt.amount + '</button>');
+    // the bill already came out of the balance; getting back to $0 clears it
+    const canPay = me.money >= 0;
+    parts.push('<button class="btn good" data-act="payDebt"' + (canPay ? '' : ' disabled') + '>' + (canPay ? 'Continue' : 'Raise $' + g.debt.amount) + '</button>');
     parts.push('<button class="btn bad" data-act="bankrupt">Give up</button>');
-    parts.push('<div class="action-note">You owe $' + g.debt.amount + '. Open Mine to mortgage or sell buildings.</div>');
+    const incomingDebt = g.trades.filter(t => t.toId === snap.you);
+    if (incomingDebt.length) parts.push('<button class="btn warn grow" data-act="openTrade">Trade offer waiting</button>');
+    parts.push('<div class="action-note">You are $' + g.debt.amount + ' short. Mortgage or sell buildings in Mine, or trade a property for cash.</div>');
   } else if (g.debt) {
     const debtor = g.players.find(p => p.id === g.debt.playerId);
-    parts.push('<div class="action-note">Waiting for ' + esc(debtor ? debtor.name : 'someone') + ' to pay $' + g.debt.amount + '...</div>');
+    parts.push('<div class="action-note">' + esc(debtor ? debtor.name : 'Someone') + ' is $' + g.debt.amount + ' short. You can trade with them now to help them out.</div>');
+    if (debtor) parts.push('<button class="btn warn grow" data-act="tradeDebtor">Trade with ' + esc(debtor.name) + '</button>');
+    const incomingWait = g.trades.filter(t => t.toId === snap.you);
+    if (incomingWait.length) parts.push('<button class="btn warn grow" data-act="openTrade">Trade offer waiting</button>');
   } else if (g.auction) {
-    parts.push('<button class="btn primary grow" data-act="openAuction">Open the auction</button>');
+    const at = g.tiles[g.auction.tileIdx];
+    parts.push('<button class="btn primary grow auction-cta" data-act="openAuction">Auction: ' + esc(at.name) + ' · $' + g.auction.high + ' — bid now</button>');
   } else if (!myTurn) {
     parts.push('<div class="action-note playing">' + (cur ? faceHtml(cur) : '') + '<span><b>' + esc(cur ? cur.name : 'Someone') + '</b> is playing...</span></div>');
     const incoming = g.trades.filter(t => t.toId === snap.you);
@@ -1685,6 +2162,7 @@ function renderActions() {
   } else if (g.phase === 'buy') {
     const t = g.tiles[g.pendingBuy.tileIdx];
     const can = me.money >= t.price;
+    parts.push('<div class="action-note deed-note">' + esc(t.name) + ' · $' + t.price + (t.rents ? ' · rent $' + t.rents[0] : '') + '</div>');
     parts.push('<button class="btn good grow" data-act="buy"' + (can ? '' : ' disabled') + '>Buy for $' + t.price + '</button>');
     parts.push('<button class="btn" data-act="decline">' + (g.settings.auction ? 'Auction it' : 'End turn') + '</button>');
     if (!can) parts.push('<div class="action-note">You need $' + (t.price - me.money) + ' more.</div>');
@@ -1706,6 +2184,15 @@ function onActionClick(e) {
   if (act === 'none') return;
   if (act === 'restart') { post('restart'); return; }
   if (act === 'openAuction') { openAuction(); return; }
+  if (act === 'tradeDebtor') {
+    const g2 = S.snap.game;
+    if (g2 && g2.debt) openTradeBuilder(g2.debt.playerId);
+    return;
+  }
+  if (act === 'tradeAnytime') {
+    S.tab = 'trade'; renderGame(); toggleSideSheet(true);
+    return;
+  }
   if (act === 'openTrade') {
     const inc = S.snap.game.trades.filter(t => t.toId === S.snap.you);
     if (inc.length) openTradeView(inc[0].id); else { S.tab = 'trade'; renderGame(); }
@@ -1734,6 +2221,17 @@ function renderGame() {
   const myTurnNow = g.turnPlayerId === snap.you && g.phase !== 'over';
   if (myTurnNow && !S.wasMyTurn && S.wasMyTurn !== undefined) cue('turn');
   S.wasMyTurn = myTurnNow;
+  // turn-change highlight: the new player's chip pops once
+  if (S.prevTurnId !== undefined && S.prevTurnId !== g.turnPlayerId && g.phase !== 'over') {
+    S.turnJustChanged = true;
+    clearTimeout(S._turnPopT);
+    S._turnPopT = setTimeout(() => { S.turnJustChanged = false; }, 700);
+    const line = $('#center-line');
+    if (line && !REDUCED) { line.classList.remove('turn-flash'); void line.offsetWidth; line.classList.add('turn-flash'); }
+  }
+  S.prevTurnId = g.turnPlayerId;
+  const sheetEl = $('#action-sheet');
+  if (sheetEl) sheetEl.classList.toggle('debt-alert', !!(g.debt && g.debt.playerId === snap.you));
   renderPlayersBar();
   renderTurnPill();
   renderActions();
@@ -1749,13 +2247,14 @@ function renderGame() {
   syncAuctionModal();
   const over = g.phase === 'over';
   if (over) showGameOver(); else hideModalIf('gameover');
-  // A new offer from another player opens the view once, so it is never missed.
+  // A new offer slides in as a banner + badges; it never hijacks the screen.
   const inc = g.trades.filter(t => t.toId === snap.you);
-  if (inc.length && !S.modalKind && S.seenTrade !== inc[0].id) {
+  if (inc.length && S.seenTrade !== inc[0].id) {
     S.seenTrade = inc[0].id;
-    openTradeView(inc[0].id);
+    S.tradeBannerDismissed = null;
   }
-  if (!inc.length) S.seenTrade = null;
+  if (!inc.length) { S.seenTrade = null; S.tradeBannerDismissed = null; }
+  renderTradeBanner();
 
 }
 
@@ -1823,7 +2322,8 @@ function helpPanel(snap, g) {
       '<li><b>Treasure</b> and <b>Surprise</b> cards can pay you, charge you, move you or send you to Prison.</li>' +
       '<li>Short of cash? Open <b>Mine</b> to mortgage or sell buildings. Still short and you are out.</li>' +
       '<li><b>Prison</b>: roll doubles, pay the fine, or use a Pardon card. Doubles still give another roll.</li>' +
-      '<li>You can only <b>trade</b> on your own turn. An offer waits for the other player\'s turn.</li>' +
+      '<li><b>Trade</b> any time, even on someone else\'s turn — offers pop up as a banner you can answer whenever.</li>' +
+      '<li><b>Building</b> houses and hotels (and selling them) is only on <b>your own turn</b>. <b>Mortgaging</b> is any time.</li>' +
       '<li>Last player standing wins.</li>' +
     '</ul>' +
     '<h3>This room</h3>' +
@@ -1853,7 +2353,8 @@ function propsPanel(snap, g) {
   const me = g.players.find(p => p.id === snap.you);
   const mine = g.tiles.filter(t => t.owner === snap.you);
   let html = '<div class="pcard"><div class="info"><div class="nm">$' + me.money + ' in cash</div>' +
-    '<div class="sub">Net worth $' + me.worth + (me.cards ? ' · ' + me.cards + ' prison card' : '') + '</div></div></div>';
+    '<div class="sub">Net worth $' + me.worth + (me.cards ? ' · ' + me.cards + ' prison card' : '') + '</div>' +
+    '<div class="sub">Build on your turn · mortgage &amp; trade any time. Tap a property:</div></div></div>';
   if (!mine.length) {
     return html + '<div class="empty">You do not own anything yet.<br>Land on a property and buy it.</div>';
   }
@@ -2467,6 +2968,11 @@ function bindModal(kind) {
       };
     });
   }
+  if (kind === 'mappreview') {
+    const sel = card.querySelector('[data-map-select]');
+    if (sel) sel.onclick = () => { post('map', { mapId: sel.dataset.mapSelect }); closeModal(); };
+    card.querySelectorAll('[data-close]').forEach(b => { b.onclick = closeModal; });
+  }
   if (kind === 'holdings') {
     const t = card.querySelector('[data-trade-with]');
     if (t) t.onclick = () => openTradeBuilder(t.dataset.tradeWith);
@@ -2530,18 +3036,24 @@ function openTile(i) {
   }
 
   let actions = '';
+  const myTurn = g.turnPlayerId === snap.you && g.phase !== 'over';
   if (isMine && t.price) {
     const set = g.groups[t.group] ? g.tiles.filter(x => x.group === t.group) : [];
     const fullSet = set.length && set.every(x => x.owner === snap.you);
     const canBuild = t.type === 'property' && fullSet && !set.some(x => x.mortgaged) && t.houses < 5;
     if (t.type === 'property') {
-      actions += '<button class="btn" data-act="sellHouse" data-tile="' + t.i + '"' + (t.houses > 0 ? '' : ' disabled') +
-        ' title="Sell one building">&#9660; &middot; $' + Math.floor(t.houseCost / 2) + '</button>';
+      // building and selling buildings: your turn only (mortgage is anytime)
+      actions += '<button class="btn" data-act="sellHouse" data-tile="' + t.i + '"' + (t.houses > 0 && myTurn ? '' : ' disabled') +
+        ' title="Sell one building">Sell building · +$' + Math.floor(t.houseCost / 2) + '</button>';
       const canPayHouse = me.money >= t.houseCost;
-      actions += '<button class="btn ' + (canBuild && canPayHouse ? 'good' : '') + '" data-act="build" data-tile="' + t.i + '"' +
-        (canBuild && canPayHouse ? '' : ' disabled') + ' title="Build one">&#9650; &middot; $' + t.houseCost +
-        (t.houses === 4 ? ' &middot; hotel' : '') + '</button>';
-
+      actions += '<button class="btn ' + (canBuild && canPayHouse && myTurn ? 'good' : '') + '" data-act="build" data-tile="' + t.i + '"' +
+        (canBuild && canPayHouse && myTurn ? '' : ' disabled') + ' title="Build one">' +
+        (t.houses === 4 ? 'Build hotel' : 'Build house') + ' · $' + t.houseCost + '</button>';
+      if (!myTurn && (canBuild || t.houses > 0)) {
+        actions += '<div class="action-note build-hint">Build on your turn</div>';
+      } else if (!fullSet && t.houses === 0) {
+        actions += '<div class="action-note build-hint">Own the whole set to build</div>';
+      }
     }
     if (g.settings.mortgage) {
       if (t.mortgaged) {
@@ -2559,11 +3071,14 @@ function openTile(i) {
     : (t.price ? 'Unowned · price $' + t.price : 'Board space');
 
   openModal('tile',
+    '<div class="deed-banner" style="background:color-mix(in srgb, ' + (meta ? meta.color : groupColor(g, t)) + ' 42%, #211c3d);color:#ffffff">' +
+    '<span class="deed-flag">' + (t.type === 'property' ? (tileArt(g, t) || '') : kindIcon(t)) + '</span>' +
+    '<span class="deed-name">' + esc(t.name) + '</span>' +
+    (t.houses ? '<span class="deed-houses">' + housesHtml(t) + '</span>' : '') +
+    '</div>' +
     '<div class="modal-head"><div style="flex:1">' +
-    '<div class="modal-title">' + esc(t.name) + '</div>' +
-    '<div class="modal-sub">' + esc(sub) + '</div></div>' +
-    '<button class="modal-close" data-close="1">×</button></div>' +
-    (meta ? '<div style="height:6px;border-radius:3px;background:' + meta.color + '"></div>' : '') +
+    '<div class="modal-sub deed-sub">' + (owner ? faceHtml(owner) : '') + '<span>' + esc(sub) + '</span></div></div>' +
+    '<button class="modal-close" data-close="1" aria-label="Close">×</button></div>' +
     rows +
     (t.price ? '<div class="kv"><span>Price</span><b>$' + t.price + '</b></div>' : '') +
     (actions ? '<div class="modal-actions">' + actions + '</div>' : ''));
@@ -2584,13 +3099,19 @@ function renderAuctionModal() {
   } else if (me.bankrupt) {
     controls = '<div class="empty">You are out of the game.</div>';
   } else {
-    const base = a.high + 10;
-    const bids = [base, base + 40, base + 90, base + 190].filter(v => v <= me.money);
-    controls = '<div class="modal-actions">' +
-      bids.map(v => '<button class="btn" data-bid="' + v + '">$' + v + '</button>').join('') +
-      '<button class="btn bad" data-pass="1">Pass</button></div>' +
-      (bids.length ? '' : '<div class="action-note">You cannot cover the next bid.</div>');
+    const increments = [2, 10, 100];
+    controls = '<div class="bid-row">' +
+      increments.map(inc => {
+        const total = a.high + inc;
+        const afford = total <= me.money;
+        return '<button class="btn bid-btn' + (inc === 100 ? ' bid-big' : '') + '" data-bid="' + total + '"' + (afford ? '' : ' disabled') + '>' +
+          '<b>+$' + inc + '</b><small>$' + total + '</small></button>';
+      }).join('') +
+      '</div><div class="modal-actions"><button class="btn bad" data-pass="1">Pass</button></div>' +
+      (a.high + 2 > me.money ? '<div class="action-note">You cannot cover the next bid.</div>' : '');
   }
+  const bidPopped = S._auctionHigh !== undefined && S._auctionHigh !== a.high;
+  S._auctionHigh = a.high;
 
   const activeNames = a.active.map(id => {
     const p = g.players.find(x => x.id === id);
@@ -2600,9 +3121,11 @@ function renderAuctionModal() {
   openModal('auction',
     '<div class="modal-head"><div style="flex:1">' +
     '<div class="modal-title">Auction · ' + esc(t.name) + '</div>' +
-    '<div class="modal-sub">' + esc(high ? 'Highest bid $' + a.high + ' by ' + high.name : 'No bids yet') +
-    ' · <span id="auction-clock">15s</span> left</div></div>' +
-    '<button class="modal-close" data-close="1">×</button></div>' +
+    '<div class="modal-sub auction-sub">' + (high ? faceHtml(high) : '') +
+    '<span class="' + (bidPopped ? 'bid-pop' : '') + '">' + esc(high ? 'Highest bid $' + a.high + ' by ' + high.name : 'No bids yet — opening bid $2') + '</span>' +
+    ' · <span id="auction-clock" class="auction-clock">–</span> left</div></div>' +
+    '<button class="modal-close" data-close="1" aria-label="Close">×</button></div>' +
+    '<div class="auction-bar"><div id="auction-bar-fill"></div></div>' +
     '<div class="kv"><span>List price</span><b>$' + t.price + '</b></div>' +
     '<div class="kv"><span>Your cash</span><b>$' + me.money + '</b></div>' +
     '<div class="kv"><span>Still bidding</span><b>' + (activeNames || 'nobody') + '</b></div>' +
@@ -2611,7 +3134,7 @@ function renderAuctionModal() {
 
 function syncAuctionModal() {
   const g = S.snap.game;
-  if (!g.auction) { hideModalIf('auction'); return; }
+  if (!g.auction) { S._auctionHigh = undefined; S.auctionSpan = null; hideModalIf('auction'); return; }
   if (S.modalKind && S.modalKind !== 'auction') return;
   if (S.modalKind !== 'auction') renderAuctionModal();
   else {
@@ -2630,8 +3153,9 @@ function showGameOver() {
   const w = g.players.find(p => p.id === g.winner);
   if (S.modalKind === 'gameover') return;
   if (S.gameOverDismissed && S.gameOverDismissed === g.winner) return;
+  confetti();
   const standings = g.players.slice().sort((a, b) => b.worth - a.worth).map((p, idx) =>
-    '<div class="pcard"><div class="info"><div class="nm">' + (idx + 1) + '. ' + esc(p.name) + '</div>' +
+    '<div class="pcard">' + avatarHtml(p) + '<div class="info"><div class="nm">' + (idx + 1) + '. ' + esc(p.name) + (idx === 0 ? ' 👑' : '') + '</div>' +
     '<div class="sub">' + (p.bankrupt ? 'bankrupt' : 'net worth $' + p.worth) + '</div></div>' +
     '<div class="cash">$' + p.money + '</div></div>').join('');
   openModal('gameover',
@@ -2694,9 +3218,9 @@ function openRules() {
     '<b style="color:#fff">Turns.</b> Roll two dice and move. Doubles roll again; three doubles in a row sends you to Prison. Passing Start pays $200. Landing exactly on Start pays $300, and a card that sends you to Start pays both: $500.<br><br>' +
     '<b style="color:#fff">Buying.</b> Land on an unowned city, airport or utility and buy it or pass. If auctions are on, passing sends it to the highest bidder.<br><br>' +
     '<b style="color:#fff">Rent.</b> Landing on someone else\'s space pays rent. Every country has its own prices and rent scale. Own every city in a country and the base rent doubles; houses and then a hotel raise it much more.<br><br>' +
-    '<b style="color:#fff">Building.</b> You need the whole country before you can build. Even build keeps the set level.<br><br>' +
-    '<b style="color:#fff">Mortgage.</b> Take 50% of a property\'s price in cash; no rent is collected while mortgaged. Lift it for the loan plus 10%.<br><br>' +
-    '<b style="color:#fff">Trading.</b> Trade tab: pick a player, choose properties and cash on both sides, send the offer. They can accept, decline or counter. The swap happens all at once.<br><br>' +
+    '<b style="color:#fff">Building.</b> You need the whole country before you can build, and building or selling buildings is only on your own turn. Even build keeps the set level.<br><br>' +
+    '<b style="color:#fff">Mortgage.</b> Any time: take 50% of a property\'s price in cash; no rent is collected while mortgaged. Lift it for the loan plus 10%.<br><br>' +
+    '<b style="color:#fff">Trading.</b> Any time, even on someone else\'s turn. Trade tab: pick a player, choose properties and cash on both sides, send the offer. They can accept, decline or counter. The swap happens all at once.<br><br>' +
     '<b style="color:#fff">Cards.</b> Treasure and Surprise run in a fixed order and loop back to the first card; they do not shuffle. The amounts come from a player-compiled list, not the real game, and a few cards may be missing.<br><br>' +
     '<b style="color:#fff">Placeholders.</b> City prices, rents, house costs, the tax squares, the prison fine and the bankruptcy rules are reconstructed placeholders, not the real game\'s numbers.<br><br>' +
     '<b style="color:#fff">Losing.</b> If you cannot pay, mortgage or sell to raise the cash, or give up. Last player standing wins.' +
@@ -2734,8 +3258,10 @@ function leaveRoom() {
     S.trade = { toId: null, giveProps: [], wantProps: [], giveCash: 0, wantCash: 0, counterOf: null };
     const layer = $('#token-layer');
     if (layer) layer.innerHTML = '';
+    paintHome();
     setScreen('home');
     paintHomeSwatches();
+    paintCharPickers();
   });
 }
 

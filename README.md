@@ -35,8 +35,8 @@ If the port is busy the server moves to the next one and prints that address ins
 - On your turn: roll, buy the space you land on (or let it go, and with auctions on it goes to the highest bidder), pay rent, end your turn. **Doubles roll again, and three doubles in a row sends you to Prison.**
 - **Start.** Finishing a lap and passing Start pays $200. Landing exactly on Start pays $300. A card that sends you to Start pays both, $500. Each board sets its own two numbers in `maps/<id>.json` as `goSalary` and `goLanding`.
 - **Rent.** Every country has its own prices and its own rent scale. Own every city in a country and the base rent doubles before any houses. Houses, then a hotel, raise it a lot more.
-- **Trading** starts from the handshake button on the board: pick the player, then tap the cards you give and the cards you want back, with cash on a slider per side, and send. They see the offer as a card with **Confirm**, **Decline** and **Negotiate**; Negotiate opens the same offer with the sides swapped so they can send it back changed. Nothing moves until someone confirms, and then everything moves at once, so nobody can be left holding half a deal.
-- **Building.** Own every city in a country before you can build there. Even build keeps the set level. Mortgage a property for half its price when you need cash.
+- **Trading** starts from the handshake button on the board: pick the player, then tap the cards you give and the cards you want back, with cash on a slider per side, and send. They see the offer as a card with **Confirm**, **Decline** and **Negotiate**; Negotiate opens the same offer with the sides swapped so they can send it back changed. Nothing moves until someone confirms, and then everything moves at once, so nobody can be left holding half a deal. Trading is not turn-based: anyone still in the game can offer, accept, decline or counter a trade at any time, including while a player is in debt (balance below zero) — cash included — to help them raise what they are short. The only pause is during an auction: finish that first.
+- **Building.** Own every city in a country before you can build there, and only on your own turn (selling buildings too). Even build keeps the set level. Mortgage a property for half its price when you need cash — mortgaging works any time.
 - **Cards.** Treasure and Surprise are one deck for every board, in `lib/deck.js`. They run in a fixed order and loop back to the first card, they do not shuffle. The amounts come from a player-compiled list, not official: the list is partial, so a card may be missing. Adding or changing one is a single line in that file.
 - **Where the numbers come from.** City prices, all 22 rent ladders, house costs, the airport ladder and the two companies come from a community master sheet that matches, digit for digit, every property card we could check against the real game. What is still open, and why, is listed in `VALUES-UNVERIFIED.md`.
 - **One deliberate difference from the published rules.** In the real game, three failed escape rolls in Prison force the fine and then move the player. Here a player keeps rolling until they make doubles, with no forced fine, which is the rule the owner of this build asked for. `VALUES-UNVERIFIED.md` records it as deliberate, not an oversight.
@@ -44,10 +44,13 @@ If the port is busy the server moves to the next one and prints that address ins
 
 ## 4. The boards
 
-The board is data, not code. Each board is one JSON file in `maps/`, and the host picks one in the lobby. Two ship with the game:
+The board is data, not code. Each board is one JSON file in `maps/`, and the host picks one in the lobby. Five ship with the game:
 
 - **World** (default) — the Richup board: 40 spaces, 22 cities in 8 countries (Brazil, Israel, Italy, Germany, China, France, UK, US), 4 airports, 2 utilities, 3 Treasure, 3 Surprise, Earnings Tax and Premium Tax, and the four corners.
-- **Middle East** — 40 spaces, 22 cities in 8 countries (Egypt, Tunisia, Morocco, Algeria, Jordan, Saudi Arabia, UAE, Turkey), each with its real flag, its own house cost and its own rent curve: Cairo and Alexandria are the cheap end, Istanbul, Ankara and Izmir the expensive end. 4 airports (CAI, ALG, RUH, IST), 2 utilities, 3 Treasure, 3 Surprise, Earnings Tax and Premium Tax.
+- **Middle East** — 40 spaces, 22 cities in 8 countries (Tunisia, Morocco, Algeria, Jordan, Turkey, Saudi Arabia, UAE, Egypt), prices ascending around the board with Egypt crowning it: Luxor $340, Alexandria $370, Cairo $400, the most expensive city on the board. 4 airports (TUN, ALG, IST, CAI), 2 utilities, 3 Treasure, 3 Surprise, Earnings Tax and Premium Tax.
+- **Lucky Wheel** — Richup-style board: Turkey, Romania, Italy, Germany, China, Ireland, UK, US sets, New York $400.
+- **Death Valley** — Canada, Germany, UK and US sets split by region, New York $400.
+- **World Wonders** — 22 wonders from Stonehenge $60 to the Pyramids of Giza $400.
 
 ### Adding a board
 
@@ -108,7 +111,10 @@ Start-Breserker-Windows.bat   double-click to start on Windows
 Start-Breserker-Mac.command   double-click to start on a Mac
 server.js            the web server: rooms, live updates, static files
 maps/world.json      the Richup-style world board
-maps/middle-east.json  the Middle East board
+maps/middle-east.json  the Middle East board (Egypt most expensive)
+maps/lucky-wheel.json  Lucky Wheel board
+maps/death-valley.json Death Valley board
+maps/world-wonders.json World Wonders board
 lib/deck.js          the Treasure and Surprise decks (one line per card)
 VALUES-UNVERIFIED.md every placeholder number, and the file to edit for each
 lib/maps.js          loads and validates every board file
@@ -118,6 +124,7 @@ lib/actions.js       every action a player can take, plus trading and auctions
 public/              the browser app (index.html, app.js, style.css, icons)
 public/flags/        the flag SVGs drawn on the tiles
 test/engine-test.js  rule tests and a randomised full-game soak test
+test/debt-trade-bankruptcy.js  debt, rescue trades and bankruptcy settlement
 render.yaml          one-click Render blueprint
 railway.json         Railway config
 Dockerfile           for hosts that want one

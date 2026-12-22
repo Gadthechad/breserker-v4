@@ -289,7 +289,8 @@ console.log('Trade checks');
 {
   const g = freshGame({ startingCash: 2500 });
   const a = g.players[0], b = g.players[1];
-  // trading is only allowed on your own turn: hand the turn to the actor
+  // trading is any-time since v6; TR still hands the turn to the actor so
+  // these checks also cover the on-your-own-turn path
   const TR = (pid, type, payload) => { g.turn = g.order.indexOf(pid); return A.applyAction(g, pid, type, payload); };
   g.tiles[1].owner = a.id;
   g.tiles[6].owner = b.id;
@@ -387,7 +388,7 @@ console.log('Middle East map swaps in');
   const cairo = g.tiles.find(t => t.name === 'Cairo');
   check('Cairo has its own rents', cairo && cairo.rents.length === 6 && cairo.rents[5] > 100, JSON.stringify(cairo && cairo.rents));
   const istanbul = g.tiles.find(t => t.name === 'Istanbul');
-  check('Istanbul sits at the expensive end', istanbul && istanbul.price > cairo.price && istanbul.rents[5] > cairo.rents[5], JSON.stringify({ cairo: cairo.price, istanbul: istanbul && istanbul.price }));
+  check('Cairo is the most expensive city (Egypt crowns the board)', cairo && istanbul && cairo.price > istanbul.price && cairo.price === Math.max.apply(null, g.tiles.map(t => t.price || 0)), JSON.stringify({ cairo: cairo.price, istanbul: istanbul && istanbul.price }));
   const group = Object.keys(g.groups).find(k => g.tiles.filter(t => t.group === k).length === 2);
   const pair = g.tiles.filter(t => t.group === group).map(t => t.i);
   pair.forEach(i => { g.tiles[i].owner = g.players[0].id; });

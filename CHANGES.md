@@ -1,3 +1,181 @@
+# Build 7.2: four fixes from the council test
+
+Jeremy tested v7.1, sam retested two-seat at phone widths, Hatem ruled on the rules.
+
+- Layout: side-column name/price garble fixed (price pill back on the outer edge, name
+  box clear of it, .85 condensing), name fitting now verified against real layout and
+  the tile itself instead of canvas estimates. No cropped names, no name/price overlap
+  at 360/390/430px on any of the five boards. Airport tiles show the code (JFK, TUN).
+- Treasure player-to-player cards: card executes first, payer goes negative, then
+  mortgages/trades/sells buildings to recover. No instant bankruptcy. Several payers
+  in the red at once queue behind one debt screen; none is lost.
+- Disconnect while in debt: automatic bankruptcy (10s grace for reconnect blips;
+  Leave in debt bankrupts immediately). Debt screen runs on the turn timer when one
+  is set; running it out bankrupts the debtor.
+- Dice: back to the v7 look, big bold pips.
+
+# Build 7.1: phone screenshot fix pass
+
+From a real v7 phone screenshot: less is more, and nothing clipped.
+
+- Tile names fitted with real text measurement (canvas), padded boxes, sensible short
+  forms only where needed (Water Co. / Power Co.); side names centred vertically with
+  price on the outer edge and flag coin wholly inside the inner edge, no overlaps.
+- Flag coins smaller and inside the tile; Morocco/Algeria flag art simplified so the
+  emblem reads at coin size instead of a red blob.
+- Board tokens smaller (about half the tile's short side), fan-out kept.
+- Dice smaller and softer/3D with smaller pips; centre log capped at 5 lines, smaller,
+  older lines fade.
+- One-line slim header (small wordmark, room code, small icons) so the board gets the
+  height; board padded inside the screen edges, tiles clip their own contents.
+- Duplicate Trade button removed: round chat + round trade + one primary action.
+- Cash chips: initial badge removed, current-player outline kept clear.
+- Corners fit fully (Passing by / In Prison / Vacation not clipped); owned-tile wash
+  strengthened slightly with readable name/price contrast.
+- Logic, maps and rules untouched.
+
+# Build 7: calm board, foolproof joining, five boards
+
+Less is more. Feedback from a real phone playtest with friends: the build-6 board was too
+busy, and friends sent the invite link kept tapping "create a room" instead of joining.
+
+## Calm board (Richup-style)
+- Tiles are muted navy with only a subtle group-colour tint, a small grey price pill, a clean
+  white full name and a round flag coin. Removed: vivid price strips, owner initial/character
+  badges, tinted borders, MORTGAGED ribbon, hyphenated short names, glowing wordmark.
+- **A bought city is simply washed in the owner's colour** — that is the whole ownership signal.
+  Mortgaged tiles grey out with a tiny tag.
+- Side tiles rotate name + price vertically like Richup, so full names always fit.
+- **Building markers are minimal:** one small white house glyph with xN (e.g. house x3), one
+  small hotel glyph for a hotel. No fanned chunky houses covering the tile.
+- Soft 3D-looking dice, quiet centre log, slim header, big round purple chat/trade buttons,
+  player cash chips, smaller clean character tokens. Animations kept, subtler.
+
+## Home / join flow
+- Calm home: name, one huge purple Play button, Join-with-a-code and character picker as
+  secondary/collapsed options.
+- **Invite links lead with joining:** arriving via /?room=CODE shows "You're invited to room
+  CODE" and one huge Join game button; creating your own room is a small link at the bottom.
+  Dead/full rooms explain themselves and let you fix the code; they never silently create.
+- Fixed: the manual code box only accepted 4 characters while codes are 5.
+
+## Boards (five now, host picks in lobby with mini-board previews)
+- **Lucky Wheel** and **Death Valley**: Richup boards from screenshots, normalised to the
+  original price logic (60->400, sets of 2-3, airports $200, companies $150, taxes, cards).
+- **World Wonders**: 22 wonders (Stonehenge $60 ... Petra, Sphinx, Pyramids of Giza $400).
+- **Middle East redone:** prices ascend Tunis $60 -> Dubai $320 -> Luxor $340 ->
+  Alexandria $370 -> **Cairo $400, the most expensive city; Egypt crowns the board**
+  (it was the cheapest before). Turkey sits mid-board; CAI airport on the premium side.
+- Lobby Board Maps picker: calm cards with mini-board previews and a preview modal.
+- New flag art: Romania, Ireland, Canada.
+
+## Checked
+New test/maps.js (~190 checks across all five boards: 40 tiles, corners, sets, composition,
+prices, rents, previews, playable start, Egypt/Pyramids crown assertions), wired into npm test.
+Full npm test passes; 200-game soak passes. Layout still needs a real-phone eyeball
+(no headless browser available in the build environment).
+
+# Build 6: trade whenever, build on your turn (server logic)
+
+## Logic changes
+- **Trading is no longer turn-based.** Any player still in the game can offer, accept, decline,
+  counter or withdraw a trade at any time: on their own turn, during someone else's turn, or while
+  a debt is open (the build-5 debt-rescue exception is now simply how all trading works, including
+  trades between two bystanders while someone else is in debt). All the old validation stays and is
+  re-checked when an offer is accepted: no cash/property/Pardon cards you don't hold (cash judged
+  net, so a debtor can still be given money), no trading with a bankrupt player, no buildings on a
+  traded property, duplicate properties de-duplicated, empty offers refused. Two guards remain,
+  neither of them about turns: offering/accepting/countering is refused while an auction is running
+  ("Finish the auction first." — accepting could drain the high bidder below their bid; declining
+  and withdrawing stay allowed), and no trading once the game is over. Pending offers still expire
+  after 3 minutes, and a bankrupt player's pending trades still end in the trade history.
+- **Building only on your own turn.** Building a house or hotel, and selling a building, are now
+  refused out of turn ("You can only build on your turn." / "You can only sell buildings on your
+  turn."). Before this build there was no turn check on building at all. Any phase of your own turn
+  is fine, and a debtor is always the current player, so selling buildings to raise cash in debt
+  still works. **Mortgage and unmortgage deliberately stay any-time** — only building was asked to
+  be turn-bound, and mortgaging out of turn is how you raise cash to answer a trade.
+- **Auction pace aligned to Richup, same state shape.** The countdown is now ~10 seconds for a
+  first bid and resets to ~10 seconds on every bid (was 20s/15s), and bidding starts low: the
+  first bid can be $2 (a $1 opening bid is refused). The server still accepts any bid above the
+  current high, so +$2/+$10/+$100 buttons are a client choice; the auction object sent to the
+  client is unchanged (`tileIdx`, `high`, `highBidder`, `active`, `passed`, `endsAt`).
+- **Bots obey the same rules** (no smarter, just legal): a bot answers a trade offer whenever it
+  arrives instead of waiting for its turn, but never tries to accept mid-auction; it declines an
+  offer that has gone stale (property traded away, buildings up, cash spent) instead of retrying a
+  refused accept; it only builds/sells on its own turn, as before.
+
+## Mobile-first visuals, characters, buildings, animation (frontend)
+- **Phone-first board:** readable horizontal tile names (smart short forms, tap for full deed),
+  vivid group-colour price strips, owner colour + initial + character dot on owned tiles,
+  bigger flag coins, mortgaged tiles greyed with a red MORTGAGED ribbon, distinctive corners
+  with big icons and a Vacation pot pill. Cash strip and action sheet always visible with
+  safe-area insets; 44px+ touch targets; popups/trade/deed are bottom sheets on phones;
+  desktop keeps the docked side panel.
+- **Characters replace the old plain ball icon:** 8 SVG character pawns (Robot, Cat, Rocket,
+  King, Frog, Panda, Alien, Fox) on a player-colour disc with initial badge, pickable on the
+  home screen and in the lobby (stored on your device; other players get distinct characters
+  by seat). Current player pulses with a gold ring; tokens on the same tile fan neatly;
+  bankrupt tokens grey out with a red cross. Tokens hop square-by-square with a landing bounce.
+- **Building icons:** chunky green houses with roofs you can count (1-4) and a bigger red hotel
+  with windows, gold star and H, popping in when built.
+- **Animation:** dice tumble, money counting with floating +/- and coins, rent payment flourish,
+  buy flash, card flip-in, trade offer slide-in banner (no screen hijack) with badges, auction
+  +$2/+$10/+$100 buttons with countdown bar and urgency pulse, turn-change pop, debt pulse,
+  bankruptcy fall, win confetti. Reduced-motion respected.
+- Trade button is always available; build/sell buttons disable off-turn with a hint;
+  mortgage stays available any time.
+
+## Checked
+New `test/trade-anytime-build-turn.js` (63 checks: offer/accept/counter/decline/withdraw during a
+third player's turn, trading while a debt is open, house/hotel/sell refused out of turn and allowed
+on turn, mortgage/unmortgage any-time, invalid and stale trades still refused, auction guard and
+$2/~10s values, trade expiry, bot behaviour), wired into `npm test`. Existing tests that asserted
+the old own-turn trading rule were updated to the new rule. Full `npm test` passes; 200-game bot
+soak passes (749,263 actions, 0 failures).
+
+# Build 5: debt, rescue trades, bankruptcy, and feel
+
+## Logic fixes
+- **Bankruptcy no longer takes money off the creditor.** Rent/tax is paid in full the moment it
+  lands, even if that takes the payer below zero (owe $355, balance -$355, creditor already +$355).
+  Giving up then handed the creditor the raw negative balance, undoing the payment. Now only real
+  cash still held moves; the shortfall is written off and the creditor keeps the full amount.
+- **You can trade with a player in debt, and give them money.** Trade validation compared cash
+  against the raw negative balance, so even $0 "exceeded" -$355 and every trade with a debtor was
+  refused. Cash is now judged net (what actually moves) against cash actually held.
+- **Rescue trades work out of turn.** Trading is normally on your own turn only, but the turn
+  cannot move on while someone is in debt, so nobody could ever rescue them. While a debt is open,
+  trades involving the debtor can be offered, answered and countered straight away. The action bar
+  shows a "Trade with <debtor>" button, and bots answer rescue offers (and a bot in debt now
+  accepts money coming in instead of refusing it).
+- **Paying a debt means getting back to $0.** The bill already came out of the balance, but
+  Pay/tick/bot/client all demanded holding the whole shortfall again on top of a square balance.
+  The amount shown now also tracks what is still short after partial payments.
+- Smaller guards: percent tax on an empty/negative balance is $0 not $1; duplicate properties in
+  a trade offer are de-duplicated; a trade cannot be accepted mid-auction (it could drain the high
+  bidder below their bid); a bankrupt player's pending trades end visibly in the trade history
+  instead of vanishing, and their auction bid is cleared.
+
+## Feel / polish
+- Double-taps no longer send the same action twice (no duplicate trade offers, no error toast
+  after a double-tapped Roll/Buy).
+- Cash counting resumes from where it got to when the bar re-renders instead of jumping to the
+  final figure; bigger swings count a little longer; the +/- float fires once per balance.
+- Debt, trade, bankruptcy and auction wins now have clear toasts and sound cues; the debtor's
+  action bar says how short they are and that trading a property for cash is an option.
+- Hover states (mouse only), visible keyboard focus, tabular figures so cash chips stop changing
+  width while counting, a soft breathing ring on the current player's chip, a gentle pulse on a
+  negative balance, eased token hops, momentum scrolling, and wider prefers-reduced-motion cover.
+
+## Checked
+New `test/debt-trade-bankruptcy.js` (45 checks: debtor receiving cash, debtor trading property,
+bankruptcy to a player and to the bank, money conservation, invalid trades still refused, bots).
+Full `npm test` passes; 200-game bot soak passes (749,263 actions, 0 failures). Server smoke test:
+page/assets serve, room create/join/start and a trade offer through the API all work.
+Not checked: layout in a real browser (Playwright not installed in the build environment, so
+`test/layout.js` skips as before) and sound by ear.
+
 # Build 3: UI pass on top of the merged build
 
 Base: `breserker-59af4653-896a151b` (your latest) plus the Prison-timer fix and tests from the first merge.

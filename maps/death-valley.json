@@ -1,0 +1,459 @@
+{
+  "id": "death-valley",
+  "name": "Death Valley",
+  "icon": "skull",
+  "tagline": "4 countries · 22 cities",
+  "pricingNote": "Richup-style layout on the original 60 to 400 price ladder.",
+  "currency": "$",
+  "goSalary": 200,
+  "jailFine": 50,
+  "startingCash": 1500,
+  "groups": [
+    {
+      "id": "ca-east",
+      "name": "Eastern Canada",
+      "color": "#c0392b",
+      "flag": "ca",
+      "houseCost": 50
+    },
+    {
+      "id": "ca-west",
+      "name": "Western Canada",
+      "color": "#e67e22",
+      "flag": "ca",
+      "houseCost": 50
+    },
+    {
+      "id": "de-north",
+      "name": "Northern Germany",
+      "color": "#9b3f4d",
+      "flag": "de",
+      "houseCost": 100
+    },
+    {
+      "id": "de-south",
+      "name": "Southern Germany",
+      "color": "#7d3c98",
+      "flag": "de",
+      "houseCost": 100
+    },
+    {
+      "id": "uk-north",
+      "name": "Northern UK",
+      "color": "#2f5fd0",
+      "flag": "gb",
+      "houseCost": 150
+    },
+    {
+      "id": "uk-south",
+      "name": "Southern UK",
+      "color": "#b0479c",
+      "flag": "gb",
+      "houseCost": 150
+    },
+    {
+      "id": "us",
+      "name": "United States",
+      "color": "#5c6bc0",
+      "flag": "us",
+      "houseCost": 200
+    },
+    {
+      "id": "us-coast",
+      "name": "USA Coast to Coast",
+      "color": "#16a085",
+      "flag": "us",
+      "houseCost": 200
+    }
+  ],
+  "tiles": [
+    {
+      "type": "go",
+      "name": "Start"
+    },
+    {
+      "type": "property",
+      "name": "Ottawa",
+      "group": "ca-east",
+      "price": 60,
+      "rents": [
+        2,
+        10,
+        30,
+        90,
+        150,
+        240
+      ]
+    },
+    {
+      "type": "treasure",
+      "name": "Treasure"
+    },
+    {
+      "type": "property",
+      "name": "Quebec City",
+      "group": "ca-east",
+      "price": 60,
+      "rents": [
+        4,
+        20,
+        60,
+        190,
+        330,
+        460
+      ]
+    },
+    {
+      "type": "tax",
+      "name": "Earnings Tax",
+      "percent": 10
+    },
+    {
+      "type": "airport",
+      "name": "YYZ Airport",
+      "price": 200
+    },
+    {
+      "type": "property",
+      "name": "Montreal",
+      "group": "ca-east",
+      "price": 100,
+      "rents": [
+        6,
+        30,
+        85,
+        255,
+        380,
+        530
+      ]
+    },
+    {
+      "type": "surprise",
+      "name": "Surprise"
+    },
+    {
+      "type": "property",
+      "name": "Vancouver",
+      "group": "ca-west",
+      "price": 100,
+      "rents": [
+        6,
+        30,
+        85,
+        255,
+        380,
+        530
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Toronto",
+      "group": "ca-west",
+      "price": 120,
+      "rents": [
+        8,
+        40,
+        110,
+        300,
+        460,
+        610
+      ]
+    },
+    {
+      "type": "jail",
+      "name": "Prison"
+    },
+    {
+      "type": "property",
+      "name": "Wolfsburg",
+      "group": "de-north",
+      "price": 140,
+      "rents": [
+        10,
+        50,
+        160,
+        460,
+        630,
+        760
+      ]
+    },
+    {
+      "type": "utility",
+      "name": "Power Company",
+      "price": 150
+    },
+    {
+      "type": "property",
+      "name": "Cologne",
+      "group": "de-north",
+      "price": 140,
+      "rents": [
+        10,
+        50,
+        160,
+        460,
+        630,
+        760
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Hamburg",
+      "group": "de-north",
+      "price": 160,
+      "rents": [
+        12,
+        60,
+        180,
+        500,
+        700,
+        900
+      ]
+    },
+    {
+      "type": "airport",
+      "name": "MUC Airport",
+      "price": 200
+    },
+    {
+      "type": "property",
+      "name": "Frankfurt",
+      "group": "de-south",
+      "price": 180,
+      "rents": [
+        14,
+        70,
+        190,
+        540,
+        760,
+        950
+      ]
+    },
+    {
+      "type": "treasure",
+      "name": "Treasure"
+    },
+    {
+      "type": "property",
+      "name": "Munich",
+      "group": "de-south",
+      "price": 180,
+      "rents": [
+        14,
+        70,
+        190,
+        540,
+        760,
+        950
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Berlin",
+      "group": "de-south",
+      "price": 200,
+      "rents": [
+        15,
+        80,
+        220,
+        600,
+        780,
+        1000
+      ]
+    },
+    {
+      "type": "vacation",
+      "name": "Vacation"
+    },
+    {
+      "type": "property",
+      "name": "Glasgow",
+      "group": "uk-north",
+      "price": 220,
+      "rents": [
+        20,
+        90,
+        260,
+        710,
+        900,
+        1100
+      ]
+    },
+    {
+      "type": "surprise",
+      "name": "Surprise"
+    },
+    {
+      "type": "property",
+      "name": "Cambridge",
+      "group": "uk-north",
+      "price": 220,
+      "rents": [
+        20,
+        90,
+        260,
+        710,
+        900,
+        1100
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Liverpool",
+      "group": "uk-north",
+      "price": 240,
+      "rents": [
+        20,
+        100,
+        290,
+        740,
+        920,
+        1100
+      ]
+    },
+    {
+      "type": "airport",
+      "name": "LHR Airport",
+      "price": 200
+    },
+    {
+      "type": "property",
+      "name": "Birmingham",
+      "group": "uk-south",
+      "price": 260,
+      "rents": [
+        20,
+        100,
+        320,
+        800,
+        950,
+        1100
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Manchester",
+      "group": "uk-south",
+      "price": 260,
+      "rents": [
+        20,
+        100,
+        320,
+        800,
+        950,
+        1100
+      ]
+    },
+    {
+      "type": "utility",
+      "name": "Water Company",
+      "price": 150
+    },
+    {
+      "type": "property",
+      "name": "London",
+      "group": "uk-south",
+      "price": 280,
+      "rents": [
+        25,
+        120,
+        350,
+        850,
+        1000,
+        1200
+      ]
+    },
+    {
+      "type": "gotojail",
+      "name": "Go to Prison"
+    },
+    {
+      "type": "property",
+      "name": "Boston",
+      "group": "us",
+      "price": 300,
+      "rents": [
+        26,
+        140,
+        400,
+        950,
+        1150,
+        1300
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Seattle",
+      "group": "us",
+      "price": 300,
+      "rents": [
+        26,
+        140,
+        400,
+        950,
+        1150,
+        1300
+      ]
+    },
+    {
+      "type": "treasure",
+      "name": "Treasure"
+    },
+    {
+      "type": "property",
+      "name": "Chicago",
+      "group": "us",
+      "price": 320,
+      "rents": [
+        30,
+        140,
+        440,
+        1000,
+        1200,
+        1400
+      ]
+    },
+    {
+      "type": "airport",
+      "name": "JFK Airport",
+      "price": 200
+    },
+    {
+      "type": "surprise",
+      "name": "Surprise"
+    },
+    {
+      "type": "property",
+      "name": "San Francisco",
+      "group": "us-coast",
+      "price": 350,
+      "rents": [
+        34,
+        170,
+        520,
+        1110,
+        1310,
+        1495
+      ]
+    },
+    {
+      "type": "tax",
+      "name": "Premium Tax",
+      "amount": 75
+    },
+    {
+      "type": "property",
+      "name": "New York",
+      "group": "us-coast",
+      "price": 400,
+      "rents": [
+        50,
+        200,
+        600,
+        1400,
+        1700,
+        2000
+      ]
+    }
+  ]
+}

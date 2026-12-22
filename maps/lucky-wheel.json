@@ -1,0 +1,459 @@
+{
+  "id": "lucky-wheel",
+  "name": "Lucky Wheel",
+  "icon": "clover",
+  "tagline": "8 countries · 22 cities",
+  "pricingNote": "Richup-style layout on the original 60 to 400 price ladder.",
+  "currency": "$",
+  "goSalary": 200,
+  "jailFine": 50,
+  "startingCash": 1500,
+  "groups": [
+    {
+      "id": "tr",
+      "name": "Turkey",
+      "color": "#b8434f",
+      "flag": "tr",
+      "houseCost": 50
+    },
+    {
+      "id": "ro",
+      "name": "Romania",
+      "color": "#3f9e6a",
+      "flag": "ro",
+      "houseCost": 50
+    },
+    {
+      "id": "it",
+      "name": "Italy",
+      "color": "#8e5bd0",
+      "flag": "it",
+      "houseCost": 100
+    },
+    {
+      "id": "de",
+      "name": "Germany",
+      "color": "#9b3f4d",
+      "flag": "de",
+      "houseCost": 100
+    },
+    {
+      "id": "cn",
+      "name": "China",
+      "color": "#d1442f",
+      "flag": "cn",
+      "houseCost": 150
+    },
+    {
+      "id": "ie",
+      "name": "Ireland",
+      "color": "#2e8b57",
+      "flag": "ie",
+      "houseCost": 150
+    },
+    {
+      "id": "gb",
+      "name": "United Kingdom",
+      "color": "#b0479c",
+      "flag": "gb",
+      "houseCost": 200
+    },
+    {
+      "id": "us",
+      "name": "United States",
+      "color": "#5c6bc0",
+      "flag": "us",
+      "houseCost": 200
+    }
+  ],
+  "tiles": [
+    {
+      "type": "go",
+      "name": "Start"
+    },
+    {
+      "type": "property",
+      "name": "Antalya",
+      "group": "tr",
+      "price": 60,
+      "rents": [
+        2,
+        10,
+        30,
+        90,
+        150,
+        240
+      ]
+    },
+    {
+      "type": "treasure",
+      "name": "Treasure"
+    },
+    {
+      "type": "property",
+      "name": "Istanbul",
+      "group": "tr",
+      "price": 80,
+      "rents": [
+        5,
+        25,
+        70,
+        220,
+        355,
+        495
+      ]
+    },
+    {
+      "type": "tax",
+      "name": "Earnings Tax",
+      "percent": 10
+    },
+    {
+      "type": "airport",
+      "name": "TLV Airport",
+      "price": 200
+    },
+    {
+      "type": "property",
+      "name": "Brasov",
+      "group": "ro",
+      "price": 100,
+      "rents": [
+        6,
+        30,
+        85,
+        255,
+        380,
+        530
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Bucharest",
+      "group": "ro",
+      "price": 120,
+      "rents": [
+        8,
+        40,
+        110,
+        300,
+        460,
+        610
+      ]
+    },
+    {
+      "type": "surprise",
+      "name": "Surprise"
+    },
+    {
+      "type": "property",
+      "name": "Cluj",
+      "group": "ro",
+      "price": 130,
+      "rents": [
+        10,
+        50,
+        140,
+        440,
+        600,
+        740
+      ]
+    },
+    {
+      "type": "jail",
+      "name": "Prison"
+    },
+    {
+      "type": "property",
+      "name": "Milan",
+      "group": "it",
+      "price": 140,
+      "rents": [
+        10,
+        50,
+        160,
+        460,
+        630,
+        760
+      ]
+    },
+    {
+      "type": "utility",
+      "name": "Power Company",
+      "price": 150
+    },
+    {
+      "type": "property",
+      "name": "Rome",
+      "group": "it",
+      "price": 160,
+      "rents": [
+        12,
+        60,
+        180,
+        500,
+        700,
+        900
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Naples",
+      "group": "it",
+      "price": 170,
+      "rents": [
+        13,
+        65,
+        185,
+        520,
+        730,
+        925
+      ]
+    },
+    {
+      "type": "airport",
+      "name": "MUC Airport",
+      "price": 200
+    },
+    {
+      "type": "property",
+      "name": "Munich",
+      "group": "de",
+      "price": 180,
+      "rents": [
+        14,
+        70,
+        190,
+        540,
+        760,
+        950
+      ]
+    },
+    {
+      "type": "treasure",
+      "name": "Treasure"
+    },
+    {
+      "type": "property",
+      "name": "Frankfurt",
+      "group": "de",
+      "price": 190,
+      "rents": [
+        15,
+        70,
+        210,
+        560,
+        760,
+        960
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Berlin",
+      "group": "de",
+      "price": 200,
+      "rents": [
+        15,
+        80,
+        220,
+        600,
+        780,
+        1000
+      ]
+    },
+    {
+      "type": "vacation",
+      "name": "Vacation"
+    },
+    {
+      "type": "property",
+      "name": "Shenzhen",
+      "group": "cn",
+      "price": 210,
+      "rents": [
+        18,
+        90,
+        240,
+        680,
+        850,
+        1000
+      ]
+    },
+    {
+      "type": "surprise",
+      "name": "Surprise"
+    },
+    {
+      "type": "property",
+      "name": "Beijing",
+      "group": "cn",
+      "price": 220,
+      "rents": [
+        20,
+        90,
+        260,
+        710,
+        900,
+        1100
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Shanghai",
+      "group": "cn",
+      "price": 240,
+      "rents": [
+        20,
+        100,
+        290,
+        740,
+        920,
+        1100
+      ]
+    },
+    {
+      "type": "airport",
+      "name": "CDG Airport",
+      "price": 200
+    },
+    {
+      "type": "property",
+      "name": "Belfast",
+      "group": "ie",
+      "price": 260,
+      "rents": [
+        20,
+        100,
+        320,
+        800,
+        950,
+        1100
+      ]
+    },
+    {
+      "type": "utility",
+      "name": "Water Company",
+      "price": 150
+    },
+    {
+      "type": "property",
+      "name": "Dublin",
+      "group": "ie",
+      "price": 280,
+      "rents": [
+        25,
+        120,
+        350,
+        850,
+        1000,
+        1200
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Cork",
+      "group": "ie",
+      "price": 290,
+      "rents": [
+        25,
+        120,
+        380,
+        850,
+        1050,
+        1250
+      ]
+    },
+    {
+      "type": "gotojail",
+      "name": "Go to Prison"
+    },
+    {
+      "type": "property",
+      "name": "Manchester",
+      "group": "gb",
+      "price": 300,
+      "rents": [
+        26,
+        140,
+        400,
+        950,
+        1150,
+        1300
+      ]
+    },
+    {
+      "type": "property",
+      "name": "Liverpool",
+      "group": "gb",
+      "price": 310,
+      "rents": [
+        28,
+        140,
+        420,
+        975,
+        1175,
+        1350
+      ]
+    },
+    {
+      "type": "treasure",
+      "name": "Tax Refund"
+    },
+    {
+      "type": "property",
+      "name": "London",
+      "group": "gb",
+      "price": 320,
+      "rents": [
+        30,
+        140,
+        440,
+        1000,
+        1200,
+        1400
+      ]
+    },
+    {
+      "type": "airport",
+      "name": "JFK Airport",
+      "price": 200
+    },
+    {
+      "type": "surprise",
+      "name": "Surprise"
+    },
+    {
+      "type": "property",
+      "name": "San Francisco",
+      "group": "us",
+      "price": 350,
+      "rents": [
+        34,
+        170,
+        520,
+        1110,
+        1310,
+        1495
+      ]
+    },
+    {
+      "type": "tax",
+      "name": "Premium Tax",
+      "amount": 75
+    },
+    {
+      "type": "property",
+      "name": "New York",
+      "group": "us",
+      "price": 400,
+      "rents": [
+        50,
+        200,
+        600,
+        1400,
+        1700,
+        2000
+      ]
+    }
+  ]
+}

@@ -21,6 +21,10 @@ const ROOM_TTL_MS = 6 * 60 * 60 * 1000;
 const MAX_ROOMS = 400;              // a public URL needs a ceiling
 const RATE_LIMIT = 1200;            // requests per minute per IP (a whole wifi can share one IP)
 const RATE_WINDOW_MS = 60000;
+// Disconnecting while in debt is automatic bankruptcy (confirmed rule).
+// A short grace absorbs phone sleep / SSE reconnect blips; a debtor who is
+// really gone is bankrupt when it expires instead of stalling the table.
+const DEBT_DISCONNECT_GRACE_MS = 10000;
 const COLORS = ['#a3d34a', '#f2c744', '#f2852f', '#d9534f', '#4a90d9', '#5cc9e8', '#17998a', '#4fbf4f', '#a87b5c', '#d64f9e', '#8a4a5c', '#8b6ce0'];
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -180,6 +184,29 @@ function broadcast(room) {
 
 function touch(room) { room.updatedAt = Date.now(); }
 
+function scheduleDebtDisconnect(room, player) {
+  if (!room.game || room.status !== 'playing' || player.bot) return;
+  if (player.disconnectTimer) clearTimeout(player.disconnectTimer);
+  player.disconnectTimer = setTimeout(() => {
+    player.disconnectTimer = null;
+    if (player.connected || player.bot) return;
+    if (P.handleDisconnect(room.game, player.id)) {
+      if (room.game.winner) room.status = 'over';
+      touch(room);
+      broadcast(room);
+      scheduleBots(room);
+    }
+  }, DEBT_DISCONNECT_GRACE_MS);
+  if (player.disconnectTimer.unref) player.disconnectTimer.unref();
+}
+
+function cancelDebtDisconnect(player) {
+  if (player && player.disconnectTimer) {
+    clearTimeout(player.disconnectTimer);
+    player.disconnectTimer = null;
+  }
+}
+
 function currentHost(room) {
   return room.players.find(p => p.id === room.hostId) || null;
 }
@@ -249,6 +276,7 @@ const server = http.createServer(async (req, res) => {
     const p = findPlayer(room, url.searchParams.get('playerId'), url.searchParams.get('token'));
     if (!room || !p) { sendJSON(res, 401, { error: 'Unknown room or player.' }); return; }
     p.connected = true;
+    cancelDebtDisconnect(p);
     p.lastSeen = Date.now();
     sendJSON(res, 200, roomSnapshot(room, p.id));
     return;
@@ -269,6 +297,7 @@ const server = http.createServer(async (req, res) => {
     if (!room.clients) room.clients = new Set();
     room.clients.add(client);
     p.connected = true;
+    cancelDebtDisconnect(p);
     p.lastSeen = Date.now();
     touch(room);
     res.write('data: ' + JSON.stringify(roomSnapshot(room, p.id)) + '\n\n');
@@ -282,6 +311,7 @@ const server = http.createServer(async (req, res) => {
         p.connected = false;
         p.lastSeen = Date.now();
         touch(room);
+        scheduleDebtDisconnect(room, p);
         broadcast(room);
       }
     });
@@ -435,6 +465,17 @@ const server = http.createServer(async (req, res) => {
     } else if (type === 'leave') {
       // Leaving mid-game hands the seat to a bot instead of killing the game:
       // the table keeps playing and the player can come back or start another.
+      // Exception (confirmed rule): leaving while in debt is bankruptcy.
+      if (room.game && room.status === 'playing' && P.handleDisconnect(room.game, player.id)) {
+        cancelDebtDisconnect(player);
+        player.connected = false;
+        player.leftAt = Date.now();
+        if (room.game.winner) room.status = 'over';
+        broadcast(room);
+        scheduleBots(room);
+        sendJSON(res, 200, { ok: true, left: true, seat: 'bankrupt', code: room.code });
+        return;
+      }
       if (room.game && room.status === 'playing') {
         const gp = C.getPlayer(room.game, player.id);
         if (gp && !gp.bankrupt) gp.bot = true;

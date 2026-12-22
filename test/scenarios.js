@@ -245,14 +245,9 @@ console.log('\nTrading');
   ok('offer sent', offer.ok && g.trades.length === 1, offer);
   const bad = A.applyAction(g, 'c', 'tradeRespond', { tradeId: offer.tradeId, action: 'accept' });
   ok('only the target can accept', !bad.ok, bad);
-  // trading is on your own turn: the offer waits for b's turn
-  const early = A.applyAction(g, 'b', 'tradeRespond', { tradeId: offer.tradeId, action: 'accept' });
-  ok('an offer cannot be answered out of turn', !early.ok && /your turn/i.test(early.error || ''), early);
-  ok('the offer is still on the table after the turn moved on', g.trades.filter(t => t.status === 'pending').length === 1, g.trades.map(t => t.status));
-  g.turn = g.order.indexOf('b');
-  g.phase = 'roll';
+  // trading is not turn-bound: b answers while it is still a's turn
   const acc = A.applyAction(g, 'b', 'tradeRespond', { tradeId: offer.tradeId, action: 'accept' });
-  ok('accept swaps the properties', acc.ok && g.tiles[1].owner === 'b' && g.tiles[12].owner === 'a', { t1: g.tiles[1].owner, t12: g.tiles[12].owner });
+  ok('accept out of turn swaps the properties', acc.ok && g.tiles[1].owner === 'b' && g.tiles[12].owner === 'a', { t1: g.tiles[1].owner, t12: g.tiles[12].owner });
   ok('cash moved with it', C.getPlayer(g, 'b').money === 1450, C.getPlayer(g, 'b').money);
 }
 {
@@ -276,20 +271,19 @@ console.log('\nTrading');
   ok('empty offer refused', !r.ok, r);
 }
 {
-  // the rule the owner asked for: no trading off your own turn
+  // the rule the owner asked for in v6: trading whenever, turn or no turn
   const g = mkGame();
   g.tiles[1].owner = 'a';
   g.tiles[12].owner = 'b';
-  g.turn = g.order.indexOf('b');
+  g.turn = g.order.indexOf('c');
   g.phase = 'roll';
   const off = A.applyAction(g, 'a', 'tradeOffer', { toId: 'b', giveProps: [1], wantProps: [12], giveCash: 0, wantCash: 0 });
-  ok('a trade cannot be proposed off your turn', !off.ok && /your turn/i.test(off.error || ''), off);
+  ok('a trade can be proposed during a third player\'s turn', off.ok, off);
+  const cancelOff = A.applyAction(g, 'a', 'tradeCancel', { tradeId: off.tradeId });
+  ok('a trade can be withdrawn off your turn', cancelOff.ok, cancelOff);
   g.turn = g.order.indexOf('a');
   const on = A.applyAction(g, 'a', 'tradeOffer', { toId: 'b', giveProps: [1], wantProps: [12], giveCash: 0, wantCash: 0 });
-  ok('the same trade is fine on your own turn', on.ok, on);
-  g.turn = g.order.indexOf('b');
-  const cancelOff = A.applyAction(g, 'a', 'tradeCancel', { tradeId: on.tradeId });
-  ok('a trade cannot be cancelled off your turn', !cancelOff.ok && /your turn/i.test(cancelOff.error || ''), cancelOff);
+  ok('the same trade is fine on your own turn too', on.ok, on);
 }
 
 console.log('\nCards');
@@ -521,13 +515,19 @@ console.log('\nWhat the client needs to animate');
 }
 
 {
-  // A card that makes you pay everyone, when you cannot: bankrupt, and the game must move on.
+  // A card that makes you pay everyone, when you cannot: the card executes
+  // first and the payer goes into the red with a debt window to mortgage or
+  // trade (Hatem's ruling, v7.2) - never instant bankruptcy. Giving up from
+  // that window bankrupts them and the game must move on.
   const g = mkGame({ players: ['a', 'b', 'c'] });
   const idx = g.tiles.findIndex(t => t.type === 'surprise');
   g.decks.surprise = [{ text: 'Pay each player 50', effect: { kind: 'each', amount: -50 } }];
   const a = C.getPlayer(g, 'a'); a.money = 60;
   rollTo(g, 'a', idx);
-  ok('the player who cannot pay is out', a.bankrupt === true);
+  ok('the player who cannot pay goes into the red, not out', a.bankrupt === false && a.money < 0, a.money);
+  ok('a debt window opens instead of freezing', g.phase === 'debt' && !!g.debt && g.debt.playerId === 'a', g.phase);
+  A.applyAction(g, 'a', 'bankrupt', {});
+  ok('giving up from the debt window is bankruptcy', a.bankrupt === true);
   ok('the turn passes to the next player instead of freezing', C.currentPlayer(g).id === 'b' && g.phase === 'roll', { cur: C.currentPlayer(g).id, phase: g.phase });
   ok('the next player can roll', A.applyAction(g, 'b', 'roll', {}).ok);
 }

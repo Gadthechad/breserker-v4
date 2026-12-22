@@ -725,7 +725,6 @@ input:focus { border-color: var(--accent); }
 /* the owner's colour is a thin border plus the wash of the tile itself: the
    real board has no block of colour on the tile */
 /* an owned tile carries no price at all: the tint is the information */
-.tile.owned .tprice { display: none; }
 .tile.mortgaged .tflag, .tile.mortgaged .tname { opacity: .45; }
 .tile.mortgaged .tprice { filter: grayscale(.7); }
 .tile .mort {
@@ -2117,7 +2116,6 @@ input, select { font-size: 16px; } /* stops iOS focus zoom */
 .tile.edge-left .tprice { left: 0; top: 0; bottom: 0; width: 30%; border-radius: 7px 0 0 7px; }
 .tile.edge-right .tprice { right: 0; top: 0; bottom: 0; width: 30%; border-radius: 0 7px 7px 0; }
 .tile.edge-left .tprice span, .tile.edge-right .tprice span { transform: rotate(-90deg); white-space: nowrap; }
-.tile.owned .tprice { display: flex; font-size: clamp(11px, 3.4cqw, 16px); }
 
 /* names: horizontal on every edge — no head-tilting on the side columns */
 .tile .tname { z-index: 3; padding: 1px; }
@@ -2849,7 +2847,6 @@ input, select { font-size: 16px; } /* stops iOS focus zoom */
   transform: translateY(-50%) rotate(90deg); border-radius: 4px;
 }
 .tile.edge-left .tprice span, .tile.edge-right .tprice span { transform: none; }
-.tile.owned .tprice { display: flex; font-size: clamp(8px, 2.35cqw, 10.5px); }
 
 /* full name, clean white, small */
 .tile .tname { z-index: 3; padding: 0; overflow: hidden; }
@@ -3237,7 +3234,7 @@ html, body { overflow-x: clip; }
     color-mix(in srgb, var(--owner, #333) 58%, #232038) 100%);
 }
 .tile .tname span { text-shadow: 0 1px 3px rgba(0,0,0,.75); }
-.tile.owned .tprice { background: rgba(10,8,20,.38); color: #ffffff; }
+.tile.owned .tprice { display: none; }
 
 /* names: padded boxes, never touching an edge */
 .tile .tname { padding: 0; }
@@ -3406,3 +3403,465 @@ html, body { overflow-x: clip; }
 @media (min-width: 900px) {
   .center-dice .die { width: 64px; height: 64px; }
 }
+
+/* =====================================================================
+   v7.3 - maps exact, real Preview, owner-colour block, chat, Zakaria.
+   ===================================================================== */
+
+/* owned tile: price pill gone, solid owner-colour block on the outer
+   edge where the price was (Richup). Buildings sit on the block. */
+.tile .owner-block {
+  position: absolute; z-index: 3; pointer-events: none;
+  background: var(--owner, #8b6ce0);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.25);
+}
+.tile.edge-top .owner-block { top: 0; left: 0; right: 0; height: 24%; border-radius: 5px 5px 0 0; }
+.tile.edge-bottom .owner-block { bottom: 0; left: 0; right: 0; height: 24%; border-radius: 0 0 5px 5px; }
+.tile.edge-left .owner-block { left: 0; top: 0; bottom: 0; width: 24%; border-radius: 5px 0 0 5px; }
+.tile.edge-right .owner-block { right: 0; top: 0; bottom: 0; width: 24%; border-radius: 0 5px 5px 0; }
+.tile.owned .houses { z-index: 7; }
+
+/* corner lane classes by type (12-square board corners are not c10/c30) */
+.tile.corner.c-jail .clane { top: 0; border-radius: 6px 6px 0 0; }
+.tile.corner.c-gotojail .clane { bottom: 0; border-radius: 0 0 6px 6px; }
+.tile.corner.c-jail { padding-top: 17%; }
+
+/* refund square reads green like money coming back */
+.tile.k-refund { --g: #2e8b57; }
+
+/* ---- real board preview (lobby card + Preview button) ---- */
+.pv-board {
+  position: relative; display: grid; width: 100%; aspect-ratio: 1 / 1;
+  gap: 1.5px; padding: 5px; border-radius: 10px; background: #0d0b1a;
+  container-type: inline-size;
+}
+.pv-board.big { width: min(92vw, 540px); max-width: 100%; margin: 0 auto; gap: 2px; padding: 7px; border-radius: 14px; }
+.pv-tile {
+  position: relative; overflow: hidden; border-radius: 4px; min-width: 0;
+  background: linear-gradient(180deg, #232038 30%, color-mix(in srgb, var(--g, #3a2f5c) 22%, #232038) 100%);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.06);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 1px; text-align: center;
+}
+.pv-tile.corner { background: radial-gradient(120% 120% at 50% 30%, #282344, #1e1b36); }
+.pv-price {
+  position: absolute; z-index: 3; background: rgba(150,145,180,.30); color: #e6e1f5;
+  font-weight: 700; line-height: 1; padding: 1.5px 4px; border-radius: 4px; white-space: nowrap;
+  font-size: clamp(5px, 2.2cqw, 11px);
+}
+.pv-tile.edge-top .pv-price { top: 2px; left: 50%; transform: translateX(-50%); }
+.pv-tile.edge-bottom .pv-price { bottom: 2px; left: 50%; transform: translateX(-50%); }
+.pv-tile.edge-left .pv-price { left: 1px; top: 50%; transform: translateY(-50%) rotate(-90deg); }
+.pv-tile.edge-right .pv-price { right: 1px; top: 50%; transform: translateY(-50%) rotate(90deg); }
+.pv-owner { position: absolute; z-index: 2; }
+.pv-tile.edge-top .pv-owner { top: 0; left: 0; right: 0; height: 24%; }
+.pv-tile.edge-bottom .pv-owner { bottom: 0; left: 0; right: 0; height: 24%; }
+.pv-tile.edge-left .pv-owner { left: 0; top: 0; bottom: 0; width: 24%; }
+.pv-tile.edge-right .pv-owner { right: 0; top: 0; bottom: 0; width: 24%; }
+.pv-name {
+  z-index: 2; color: #f4f1ff; font-weight: 700; line-height: 1.05;
+  font-size: clamp(4.5px, 2.5cqw, 12.5px); overflow-wrap: normal; word-break: normal;
+  text-shadow: 0 1px 2px rgba(0,0,0,.6); max-width: 100%;
+}
+.pv-tile.edge-left .pv-name, .pv-tile.edge-right .pv-name {
+  writing-mode: vertical-rl; text-orientation: mixed;
+}
+.pv-tile.edge-left .pv-name { transform: rotate(180deg); }
+.pv-flag, .pv-ico { z-index: 2; display: flex; align-items: center; justify-content: center; }
+.pv-flag { width: clamp(8px, 4cqw, 20px); height: clamp(8px, 4cqw, 20px); border-radius: 50%; overflow: hidden; border: 1px solid rgba(255,255,255,.6); }
+.pv-flag img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pv-ico { width: clamp(8px, 4.4cqw, 22px); height: clamp(8px, 4.4cqw, 22px); }
+.pv-ico svg { width: 100%; height: 100%; display: block; }
+.pv-tile .houses { position: absolute; z-index: 4; }
+.pv-centre {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px; color: #8d82b4; pointer-events: none; background: #141126; border-radius: 8px;
+}
+.pv-centre svg { width: 30%; height: auto; display: block; }
+.pv-board.big .pv-centre b { font-size: 16px; color: #e9e4ff; }
+/* card-size preview: names are texture, the big Preview is the reader */
+.map-card .pv-name { font-size: clamp(3.5px, 2.3cqw, 7px); }
+.map-card .pv-price { font-size: clamp(3.5px, 2cqw, 6.5px); padding: 1px 2px; }
+.map-card .pv-flag, .map-card .pv-ico { width: clamp(6px, 3.6cqw, 11px); height: clamp(6px, 3.6cqw, 11px); }
+
+/* ---- 12-square board (World Wonders): big tiles, small centre ---- */
+.board.small-board .tile .tname span,
+.board.small-board .tile.edge-left .tname span,
+.board.small-board .tile.edge-right .tname span {
+  font-size: clamp(11px, 4.4cqw, 19px); line-height: 1.12;
+}
+.board.small-board .tile .tprice { font-size: clamp(10px, 3.6cqw, 16px); padding: 3px 8px; }
+.board.small-board .tile .tflag, .board.small-board .tile.has-houses .tflag {
+  width: clamp(20px, 7cqw, 34px); height: clamp(20px, 7cqw, 34px);
+}
+.board.small-board .tile .tico { width: 26px !important; height: 26px !important; }
+.board.small-board .tile .clabel { font-size: clamp(10px, 3.8cqw, 17px); }
+.board.small-board .tile.corner.c0 .clabel { font-size: clamp(12px, 4.4cqw, 20px); }
+.board.small-board .houses { font-size: 12px; }
+.board.small-board .house-glyph, .board.small-board .hotel-glyph { height: 15px; }
+.board.small-board .board-center { padding: 4px 4px 2px; gap: 2px; }
+.board.small-board .center-dice { gap: 6px; }
+.board.small-board .center-dice .die { width: clamp(30px, 9vw, 44px); height: clamp(30px, 9vw, 44px); }
+.board.small-board .center-line { font-size: clamp(9px, 2.6vw, 12px); }
+.board.small-board .center-log { font-size: 8.5px; line-height: 1.3; }
+.pv-board.small-board .pv-name { font-size: clamp(7px, 3.6cqw, 16px); }
+.pv-board.small-board .pv-price { font-size: clamp(7px, 3.2cqw, 14px); }
+.pv-board.small-board .pv-flag, .pv-board.small-board .pv-ico {
+  width: clamp(12px, 6cqw, 30px); height: clamp(12px, 6cqw, 30px);
+}
+.map-card .pv-board.small-board .pv-name { font-size: clamp(4.5px, 3.2cqw, 9px); }
+
+/* ---- chat panel ---- */
+.chat-wrap { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
+.chat-list {
+  flex: 1 1 auto; min-height: 160px; max-height: 46vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 7px; padding: 2px;
+}
+.chat-line { display: flex; flex-direction: column; align-items: flex-start; max-width: 88%; }
+.chat-line.mine { align-self: flex-end; align-items: flex-end; }
+.chat-who { font-size: 11px; font-weight: 800; margin: 0 4px 1px; }
+.chat-text {
+  background: rgba(255,255,255,.07); border: 1px solid var(--line);
+  border-radius: 13px; padding: 7px 11px; font-size: 14.5px; line-height: 1.35;
+  color: var(--text); overflow-wrap: break-word; white-space: pre-wrap;
+}
+.chat-line.mine .chat-text { background: rgba(124,77,255,.28); border-color: rgba(167,139,250,.45); }
+.chat-row { display: flex; gap: 8px; }
+.chat-input {
+  flex: 1 1 auto; min-width: 0; min-height: 48px; border-radius: 12px;
+  background: #1a1530; border: 1.5px solid var(--line); color: #fff;
+  padding: 0 13px; font-size: 16px;
+}
+.chat-input:focus { border-color: var(--accent); outline: none; }
+.chat-send { min-height: 48px; padding: 0 20px; border-radius: 12px; font-weight: 800; }
+
+/* nine characters: 3x3 on phones */
+.char-picker { grid-template-columns: repeat(3, 1fr); }
+@media (min-width: 900px) {
+  .char-picker { grid-template-columns: repeat(9, 1fr); }
+  #screen-home .char-picker, .lobby-body .char-picker { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* v7.3 preview readability on 40-tile boards: names/prices must not collide */
+.pv-board.big:not(.small-board) .pv-name { font-size: clamp(5px, 1.85cqw, 9px); }
+.pv-board.big:not(.small-board) .pv-price { font-size: clamp(5px, 1.8cqw, 9px); padding: 1px 3px; }
+.pv-board.big:not(.small-board) .pv-flag,
+.pv-board.big:not(.small-board) .pv-ico { width: clamp(7px, 3.1cqw, 15px); height: clamp(7px, 3.1cqw, 15px); }
+.pv-board.big:not(.small-board) .pv-tile.edge-top { padding-top: 12px; }
+.pv-board.big:not(.small-board) .pv-tile.edge-bottom { padding-bottom: 12px; }
+.pv-board.big:not(.small-board) .pv-tile.edge-left { padding-left: 10px; }
+.pv-board.big:not(.small-board) .pv-tile.edge-right { padding-right: 10px; }
+.pv-board.big:not(.small-board) .pv-tile.edge-left .pv-name,
+.pv-board.big:not(.small-board) .pv-tile.edge-right .pv-name { max-height: 100%; }
+
+/* side kind tiles (Lucky Wheel taxes/airports): icon yields to the name */
+.tile.k-tax.edge-left .tico, .tile.k-tax.edge-right .tico,
+.tile.k-refund.edge-left .tico, .tile.k-refund.edge-right .tico { width: 26%; height: 40%; }
+.pv-board.big:not(.small-board) .pv-tile.edge-left .pv-name,
+.pv-board.big:not(.small-board) .pv-tile.edge-right .pv-name { font-size: clamp(4.5px, 1.55cqw, 8px); }
+.pv-board { flex: none; }
+.pv-tile { min-height: 0; }
+.pv-name { overflow: hidden; }
+.map-main { container-type: inline-size; }
+.map-card .pv-board { height: 100cqw; }
+.map-preview-wrap { container-type: inline-size; }
+.pv-board.big { height: min(100cqw, 540px); }
+
+/* =====================================================================
+   World Wonders, Richup proportions (Great's verdict on the square 4x4:
+   out of proportion, stretched words, wrong flags/icons). Geometry is
+   set in app.js: narrow corners, wide top/bottom slabs, tall side
+   slabs. Here: purple/pink gradient tiles with faint star/diamond
+   patterns, flag coin straddling the inner edge, price pill on the
+   outer edge, names at natural width - no condensing transforms.
+   Applies to the Preview board and the in-game board alike.
+   ===================================================================== */
+
+/* ---- tile colours, per wonder, from the screenshot ---- */
+.pv-board.small-board .pv-i0, .board.small-board .tile.ti-0 { background: linear-gradient(160deg, #2a2450, #1d1938); }
+.pv-board.small-board .pv-i1, .board.small-board .tile.ti-1 { background: linear-gradient(100deg, #3d2c68, #2c2150 60%, #352a5e); }
+.pv-board.small-board .pv-i2, .board.small-board .tile.ti-2 { background: linear-gradient(100deg, #7c2f5e, #5f3a6e 55%, #6d6484); }
+.pv-board.small-board .pv-i3, .board.small-board .tile.ti-3 { background: linear-gradient(160deg, #39406b, #232847); }
+.pv-board.small-board .pv-i4, .board.small-board .tile.ti-4 { background: linear-gradient(180deg, #6e2a52, #7d7186 48%, #5e2a52); }
+.pv-board.small-board .pv-i5, .board.small-board .tile.ti-5 { background: linear-gradient(180deg, #31565e, #274b5e 60%, #2c4a55); }
+.pv-board.small-board .pv-i6, .board.small-board .tile.ti-6 { background: linear-gradient(160deg, #1f3a4a, #1a2c3e); }
+.pv-board.small-board .pv-i7, .board.small-board .tile.ti-7 { background: linear-gradient(100deg, #31565e, #3d4a63 55%, #7c2f5e); }
+.pv-board.small-board .pv-i8, .board.small-board .tile.ti-8 { background: linear-gradient(100deg, #6d6484, #59617e 60%, #4c5470); }
+.pv-board.small-board .pv-i9, .board.small-board .tile.ti-9 { background: linear-gradient(160deg, #2a2450, #1d1938); }
+.pv-board.small-board .pv-i10, .board.small-board .tile.ti-10 { background: linear-gradient(180deg, #31565e 52%, #7c2f5e); }
+.pv-board.small-board .pv-i11, .board.small-board .tile.ti-11 { background: linear-gradient(180deg, #7c2f5e, #66284f 60%, #571f42); }
+
+/* faint pattern shapes, clipped inside the tile */
+.pv-board.small-board .pv-tile::before,
+.board.small-board .tile::before {
+  content: ""; position: absolute; z-index: 0; pointer-events: none;
+  background: rgba(255,255,255,.13);
+}
+.pv-board.small-board .pv-i2::before, .board.small-board .tile.ti-2::before,
+.pv-board.small-board .pv-i11::before, .board.small-board .tile.ti-11::before,
+.pv-board.small-board .pv-i4::before, .board.small-board .tile.ti-4::before {
+  clip-path: polygon(50% 0, 62% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 38% 35%);
+}
+.pv-board.small-board .pv-i2::before, .board.small-board .tile.ti-2::before {
+  width: 30%; height: 118%; left: 3%; top: -9%;
+}
+.pv-board.small-board .pv-i11::before, .board.small-board .tile.ti-11::before {
+  width: 118%; height: 30%; left: -9%; top: 4%;
+}
+.pv-board.small-board .pv-i4::before, .board.small-board .tile.ti-4::before {
+  width: 118%; height: 26%; left: -9%; top: 38%; background: rgba(255,255,255,.09);
+}
+.pv-board.small-board .pv-i5::before, .board.small-board .tile.ti-5::before,
+.pv-board.small-board .pv-i10::before, .board.small-board .tile.ti-10::before {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  width: 124%; height: 44%; left: -12%; top: 28%; background: rgba(140,200,220,.14);
+}
+.pv-board.small-board .pv-i8::before, .board.small-board .tile.ti-8::before,
+.pv-board.small-board .pv-i7::before, .board.small-board .tile.ti-7::before {
+  border-radius: 50%; width: 34%; height: 124%; left: 33%; top: -12%;
+  background: rgba(30,34,66,.35);
+}
+.pv-board.small-board .pv-i1::before, .board.small-board .tile.ti-1::before,
+.pv-board.small-board .pv-i3::before, .board.small-board .tile.ti-3::before,
+.pv-board.small-board .pv-i6::before, .board.small-board .tile.ti-6::before,
+.pv-board.small-board .pv-i9::before, .board.small-board .tile.ti-9::before,
+.pv-board.small-board .pv-i0::before, .board.small-board .tile.ti-0::before { display: none; }
+
+/* owned wash must not erase the wonder gradient entirely */
+.board.small-board .tile.owned {
+  background: linear-gradient(var(--wash-dir),
+    color-mix(in srgb, var(--owner, #333) 38%, #2a2148) 0%,
+    color-mix(in srgb, var(--owner, #333) 62%, #2a2148) 100%);
+}
+
+/* ---- preview board ---- */
+.pv-board.small-board { gap: 2px; padding: 2px; border-radius: 8px; background: #100d20; }
+.pv-board.small-board .pv-tile {
+  overflow: visible; border-radius: 6px; padding: 0; display: block;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.07);
+}
+.pv-board.small-board .pv-name {
+  position: absolute; z-index: 3; white-space: nowrap;
+  font-size: clamp(5px, 3.35cqw, 13px); font-weight: 700; letter-spacing: 0;
+  color: #f6f2ff; text-shadow: 0 1px 3px rgba(0,0,0,.65);
+}
+.pv-board.small-board .pv-tile.edge-top .pv-name {
+  left: 50%; bottom: 24%; transform: translateX(-50%);
+}
+.pv-board.small-board .pv-tile.edge-bottom .pv-name {
+  left: 50%; top: 26%; transform: translateX(-50%);
+}
+.pv-board.small-board .pv-tile.edge-left .pv-name {
+  right: 15px; top: 50%; transform: translateY(-50%) rotate(180deg);
+}
+.pv-board.small-board .pv-tile.edge-right .pv-name {
+  left: 15px; top: 50%; transform: translateY(-50%);
+}
+.pv-board.small-board .pv-price {
+  z-index: 4; background: rgba(170,164,200,.34); color: #efeafd;
+  font-size: clamp(4.5px, 2.9cqw, 11px); font-weight: 650;
+  padding: 2px 6px; border-radius: 4px;
+}
+.pv-board.small-board .pv-tile.edge-top .pv-price { top: 5%; left: 50%; transform: translateX(-50%); }
+.pv-board.small-board .pv-tile.edge-bottom .pv-price { bottom: 5%; left: 50%; transform: translateX(-50%); }
+.pv-board.small-board .pv-tile.edge-left .pv-price { left: 3%; top: 50%; transform: translateY(-50%) rotate(-90deg); }
+.pv-board.small-board .pv-tile.edge-right .pv-price { right: 3%; top: 50%; transform: translateY(-50%) rotate(90deg); }
+.pv-board.small-board .pv-flag {
+  position: absolute; z-index: 5;
+  width: clamp(10px, 5.4cqw, 20px); height: clamp(10px, 5.4cqw, 20px);
+  border: 1.5px solid rgba(255,255,255,.75);
+  box-shadow: 0 1px 5px rgba(0,0,0,.55);
+}
+.pv-board.small-board .pv-tile.edge-top .pv-flag { left: 50%; bottom: -8px; transform: translateX(-50%); }
+.pv-board.small-board .pv-tile.edge-bottom .pv-flag { left: 50%; top: -8px; transform: translateX(-50%); }
+.pv-board.small-board .pv-tile.edge-left .pv-flag { right: -8px; top: 50%; transform: translateY(-50%); }
+.pv-board.small-board .pv-tile.edge-right .pv-flag { left: -8px; top: 50%; transform: translateY(-50%); }
+.pv-board.small-board .pv-owner { z-index: 2; border-radius: 5px; }
+.pv-board.small-board .pv-tile.edge-top .pv-owner { height: 20%; }
+.pv-board.small-board .pv-tile.edge-bottom .pv-owner { height: 20%; }
+.pv-board.small-board .pv-tile.edge-left .pv-owner { width: 20%; }
+.pv-board.small-board .pv-tile.edge-right .pv-owner { width: 20%; }
+.pv-board.small-board .pv-tile .houses { z-index: 6; }
+.pv-board.small-board .pv-tile.edge-top .houses { left: 6px; bottom: 3px; }
+.pv-board.small-board .pv-tile.edge-bottom .houses { left: 6px; top: 3px; }
+.pv-board.small-board .pv-tile.edge-left .houses { right: 3px; top: 6px; }
+.pv-board.small-board .pv-tile.edge-right .houses { left: 3px; top: 6px; }
+
+/* preview corners + Surprise, Richup arrangement */
+.pv-board.small-board .pv-tile.corner {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+}
+.pv-board.small-board .pv-tile.corner .pv-name {
+  position: static; transform: none; white-space: normal; text-align: center;
+  font-size: clamp(4.5px, 2.9cqw, 11px); line-height: 1.1; padding: 0 2px;
+}
+.pv-board.small-board .pv-i0 .pv-name {
+  color: #8fe05a; font-weight: 900; letter-spacing: .5px;
+  font-size: clamp(5.5px, 3.5cqw, 13.5px); order: -1;
+}
+.pv-board.small-board .pv-ico {
+  width: clamp(12px, 6.5cqw, 24px); height: clamp(12px, 6.5cqw, 24px);
+}
+.pv-board.small-board .pv-i1 .pv-name {
+  left: 50%; bottom: auto; top: 9%; transform: translateX(-50%);
+  color: #e8a7c3; font-size: clamp(4.5px, 2.8cqw, 10.5px); font-weight: 600;
+}
+.pv-board.small-board .pv-i1 .pv-ico {
+  position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%);
+  width: clamp(14px, 7.5cqw, 28px); height: clamp(14px, 7.5cqw, 28px);
+}
+.pv-board.small-board .pv-lane {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 3;
+  font-size: clamp(3.5px, 2.1cqw, 8px); color: rgba(255,255,255,.6);
+  text-align: center; padding: 2px 0; letter-spacing: .2px;
+}
+.pv-board.small-board .pv-i3 { justify-content: flex-end; padding-bottom: 5%; }
+.pv-board.small-board .pv-i3 .pv-ico { width: clamp(14px, 8cqw, 30px); height: clamp(14px, 8cqw, 30px); }
+
+/* preview centre: BOARD PREVIEW / name / boxed icon, like Richup */
+.pv-board.small-board .pv-centre { background: #16122b; border-radius: 4px; gap: 6px; }
+.pv-board.big.small-board .pv-centre::before {
+  content: "BOARD PREVIEW"; font-size: 10px; letter-spacing: 2.5px;
+  color: #9a8fc0; font-weight: 600;
+}
+.pv-board.big.small-board .pv-centre b { order: -0; font-size: 19px; color: #ffffff; font-weight: 750; }
+.pv-board.small-board .pv-centre svg {
+  width: clamp(30px, 16cqw, 58px); padding: 7px; box-sizing: border-box;
+  border: 1.5px solid rgba(167,139,250,.4); border-radius: 10px;
+  background: #1d1838; color: #e8a33c;
+}
+.map-card .pv-board.small-board .pv-centre svg { padding: 4px; border-radius: 6px; }
+
+/* ---- in-game board ---- */
+.board.small-board { gap: 2px; background: #100d20; }
+.board.small-board .tile { border-radius: 6px; }
+.board.small-board .tile .tname { overflow: visible; }
+.board.small-board .tile .tname span,
+.board.small-board .tile.edge-left .tname span,
+.board.small-board .tile.edge-right .tname span {
+  font-size: clamp(10.5px, 3.35cqw, 15px); font-weight: 700;
+  letter-spacing: 0; line-height: 1.1; transform: none; white-space: nowrap;
+}
+.board.small-board .tile.edge-top .tname { left: 2px; right: 2px; top: auto; bottom: 25%; height: auto; }
+.board.small-board .tile.edge-bottom .tname { left: 2px; right: 2px; bottom: auto; top: 27%; height: auto; }
+.board.small-board .tile.edge-left .tname { top: 2px; bottom: 2px; left: auto; right: 15px; width: auto; }
+.board.small-board .tile.edge-right .tname { top: 2px; bottom: 2px; right: auto; left: 15px; width: auto; }
+.board.small-board .tile.edge-left .tname span { transform: rotate(180deg); }
+.board.small-board .tile .tprice {
+  background: rgba(170,164,200,.34); color: #efeafd;
+  font-size: clamp(9px, 2.9cqw, 12.5px); font-weight: 650; padding: 2px 7px;
+}
+.board.small-board .tile.edge-top .tprice { top: 4px; }
+.board.small-board .tile.edge-bottom .tprice { bottom: 4px; }
+.board.small-board .tile.edge-left .tprice { left: 0; }
+.board.small-board .tile.edge-right .tprice { right: 0; }
+.board.small-board .tile .tflag, .board.small-board .tile.has-houses .tflag {
+  width: clamp(17px, 5.4cqw, 22px); height: clamp(17px, 5.4cqw, 22px);
+  border: 1.5px solid rgba(255,255,255,.75);
+}
+.board.small-board .tile.edge-top .tflag { bottom: -9px; }
+.board.small-board .tile.edge-bottom .tflag { top: -9px; }
+.board.small-board .tile.edge-left .tflag { right: -9px; }
+.board.small-board .tile.edge-right .tflag { left: -9px; }
+.board.small-board .tile.has-houses.edge-top .tflag { left: 4px; transform: none; }
+.board.small-board .tile.has-houses.edge-bottom .tflag { left: 4px; transform: none; }
+.board.small-board .tile.has-houses.edge-left .tflag { top: 4px; transform: none; }
+.board.small-board .tile.has-houses.edge-right .tflag { top: 4px; transform: none; }
+.board.small-board .tile .owner-block { z-index: 2; }
+.board.small-board .tile.edge-top .owner-block { height: 20%; }
+.board.small-board .tile.edge-bottom .owner-block { height: 20%; }
+.board.small-board .tile.edge-left .owner-block { width: 20%; }
+.board.small-board .tile.edge-right .owner-block { width: 20%; }
+.board.small-board .tile.k-surprise .tname { top: 8%; bottom: auto; }
+.board.small-board .tile.k-surprise .tname span {
+  color: #e8a7c3; font-size: clamp(9px, 2.8cqw, 12px); font-weight: 600;
+}
+.board.small-board .tile.k-surprise .tico {
+  left: 50%; right: auto; top: 58%; bottom: auto;
+  transform: translate(-50%, -50%);
+  width: clamp(20px, 7.5cqw, 30px) !important; height: clamp(20px, 7.5cqw, 30px) !important;
+}
+.board.small-board .tile.corner .cico, .board.small-board .tile.corner .clabel {
+  position: relative; z-index: 2;
+}
+.board.small-board .tile.corner { justify-content: center; padding: 3px 2px; }
+.board.small-board .tile.corner.c-jail { justify-content: flex-end; padding-bottom: 6%; }
+.board.small-board .tile.corner .cico { width: 46%; }
+.board.small-board .tile.corner.c0 { justify-content: flex-start; padding-top: 10%; }
+.board.small-board .tile.corner.c0 .clabel { order: -1; }
+.board.small-board .board-center { background: #16122b; border-radius: 4px; }
+
+/* wonders corner labels fit the narrow corner; side pill/name separated */
+.board.small-board .tile .clabel { font-size: clamp(8.5px, 2.7cqw, 11.5px); white-space: normal; text-align: center; }
+.board.small-board .tile.corner.c0 .clabel { font-size: clamp(10px, 3.2cqw, 13.5px); }
+.board.small-board .tile.corner .cico { width: 40%; }
+.board.small-board .tile.edge-left .tname span,
+.board.small-board .tile.edge-right .tname span { font-size: clamp(10px, 3.1cqw, 13.5px); }
+.board.small-board .tile.edge-left .tprice,
+.board.small-board .tile.edge-right .tprice { font-size: clamp(8.5px, 2.6cqw, 11px); padding: 2px 4px; }
+.pv-board.small-board .pv-tile.edge-left .pv-name,
+.pv-board.small-board .pv-tile.edge-right .pv-name { font-size: clamp(5px, 3.1cqw, 12px); }
+.pv-board.small-board .pv-tile.edge-left .pv-price,
+.pv-board.small-board .pv-tile.edge-right .pv-price { padding: 2px 4px; }
+.pv-board.small-board .pv-i3 .pv-ico { width: clamp(12px, 6.5cqw, 23px); height: clamp(12px, 6.5cqw, 23px); }
+.pv-board.small-board .pv-i3 .pv-name { white-space: nowrap; }
+/* rotated side pill: offset so its bounding box sits flush on the outer
+   edge (rotation is about the centre, so left:3% left it mid-tile,
+   fighting the name) */
+.pv-board.small-board .pv-tile.edge-left .pv-price { left: -11px; }
+.pv-board.small-board .pv-tile.edge-right .pv-price { right: -11px; }
+.board.small-board .tile.edge-left .tprice { left: -11px; }
+.board.small-board .tile.edge-right .tprice { right: -11px; }
+/* flag coins straddle into the centre: tiles paint above the centre
+   panel, and centre content sits mid-panel clear of the flags */
+.board.small-board .tile { z-index: 2; }
+.board.small-board .board-center { z-index: 1; justify-content: center; }
+.pv-board.small-board .pv-i3 { justify-content: center; padding-top: 12px; padding-bottom: 2px; }
+.pv-board.small-board .pv-i3 .pv-name { font-size: clamp(7.5px, 2.6cqw, 10px); }
+.pv-board.small-board .pv-lane { font-size: clamp(3.5px, 2cqw, 7.5px); }
+.board.small-board .tile { overflow: visible; }
+.board.small-board .center-log { flex: 0 1 auto; }
+.pv-board.small-board .pv-i3 .pv-name { font-size: clamp(7px, 2.45cqw, 9.5px); letter-spacing: -.2px; }
+.pv-board.small-board .pv-i3 .pv-ico { flex: none; }
+
+/* hierarchy pass: corners shrink to a fraction of a side tile (label +
+   icon, token pile still fits), wonders are the most readable elements,
+   Surprise is corner-tier quiet, centre logo small and quiet */
+.pv-board.small-board .pv-name { font-size: clamp(5.5px, 3.7cqw, 14px); }
+.pv-board.small-board .pv-tile.edge-left .pv-name,
+.pv-board.small-board .pv-tile.edge-right .pv-name { font-size: clamp(5.5px, 3.45cqw, 13px); }
+.board.small-board .tile .tname span { font-size: clamp(11.5px, 3.7cqw, 16px); }
+.board.small-board .tile.edge-left .tname span,
+.board.small-board .tile.edge-right .tname span { font-size: clamp(11px, 3.45cqw, 14.5px); }
+.pv-board.small-board .pv-tile.corner .pv-name { font-size: clamp(4px, 2.5cqw, 9.5px); }
+.pv-board.small-board .pv-i0 .pv-name { font-size: clamp(5px, 3cqw, 11.5px); }
+.pv-board.small-board .pv-ico { width: clamp(10px, 5.6cqw, 20px); height: clamp(10px, 5.6cqw, 20px); }
+.pv-board.small-board .pv-i3 .pv-name { font-size: clamp(6.5px, 2.3cqw, 9px); }
+.pv-board.small-board .pv-i3 .pv-ico { width: clamp(11px, 5.8cqw, 20px); height: clamp(11px, 5.8cqw, 20px); }
+.board.small-board .tile .clabel { font-size: clamp(7.5px, 2.45cqw, 10.5px); }
+.board.small-board .tile.corner.c0 .clabel { font-size: clamp(9px, 2.9cqw, 12px); }
+.board.small-board .tile.corner .cico { width: 38%; }
+.pv-board.small-board .pv-i1 { background: linear-gradient(100deg, #342a58, #28204a 60%, #2e2652); }
+.pv-board.small-board .pv-i1 .pv-name { font-size: clamp(4px, 2.45cqw, 9.5px); color: #c9a3b8; }
+.pv-board.small-board .pv-i1 .pv-ico { width: clamp(12px, 6.2cqw, 22px); height: clamp(12px, 6.2cqw, 22px); opacity: .9; }
+.board.small-board .tile.k-surprise .tname span { font-size: clamp(8px, 2.45cqw, 10.5px); color: #c9a3b8; }
+.board.small-board .tile.k-surprise .tico {
+  width: clamp(17px, 6.2cqw, 24px) !important; height: clamp(17px, 6.2cqw, 24px) !important; opacity: .9;
+}
+.pv-board.big.small-board .pv-centre::before { font-size: 8.5px; letter-spacing: 2px; color: #7e74a8; }
+.pv-board.big.small-board .pv-centre b { font-size: 15px; color: #d9d2f2; font-weight: 700; }
+.pv-board.small-board .pv-centre svg {
+  width: clamp(24px, 12.5cqw, 44px); padding: 6px;
+  border-color: rgba(167,139,250,.28); color: #c98f3a; opacity: .92;
+}
+/* side name column sits between outer pill and inner flag coin */
+.pv-board.small-board .pv-tile.edge-left .pv-name { right: 9px; }
+.pv-board.small-board .pv-tile.edge-right .pv-name { left: 9px; }
+.board.small-board .tile.edge-left .tname { right: 9px; }
+.board.small-board .tile.edge-right .tname { left: 9px; }
+.pv-board.small-board .pv-i3 .pv-name { white-space: normal; line-height: 1; width: 100%; }
+.pv-board.small-board .pv-i3 { padding-top: 10px; gap: 0; }
+.pv-board.small-board .pv-i3 .pv-name { font-size: clamp(6px, 2.2cqw, 8.5px); }
+.pv-board.small-board .pv-i3 .pv-ico { width: clamp(10px, 5cqw, 17px); height: clamp(10px, 5cqw, 17px); }
+.pv-board.small-board .pv-i3 .pv-name { flex: none; overflow: visible; }
+.pv-board.small-board .pv-i3 .pv-ico { flex: none; }

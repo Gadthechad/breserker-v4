@@ -1,3 +1,45 @@
+# Build 7.3: maps exact, real Preview, chat, Zakaria
+
+From Hatem's v7.2 playtest and Jeremy's tile-by-tile audit against the Richup
+screenshots.
+
+- Maps redone exactly: Lucky Wheel is cities top/bottom with Surprise/Treasure
+  (plus airports/taxes) down both sides, 16 cities in country pairs, Tax Refund
+  is its own +$50 square, six invented cities and both utilities removed.
+  Death Valley already matched, untouched. World Wonders is the real 12-square
+  board: 7 wonders $2,000-$3,200, one Surprise, corners at 0/3/6/9. Engine now
+  takes tile count/corners from the map; client grid sizes from the count;
+  card validation is against the board size.
+- World Wonders economy (simmed, see test/wonders-sim.js): $3,500 start (any
+  one wonder), $1,000 passing Start and $1,000 landing on it, $500 prison
+  release, house/hotel = half the wonder price, rent ladder
+  0.15/0.75/2.0/5.5/9.0/14.0 x price, each wonder builds on its own, mortgage
+  half price, owning all seven wins immediately (buy/auction/trade). Five
+  ladder candidates simmed at 4 players (test/wonders-sim-ladders.js): the
+  cash-based ladders (pure and hybrid) stalled (20-39% timeouts, median end
+  80-102 turns) and made first bankruptcy a hotel coin toss (85-90% on a
+  hotel tile); the hot price ladder finished fastest (median end 42 turns,
+  first bankruptcy turn 12, seven-wonder wins median turn 48). Nobody trades
+  on Wonders, so the no-trade bot sim is representative. Lobby starting-cash
+  presets: $3,000/$3,500/$4,000/$5,000 on Wonders, $1,000-$20,000 elsewhere,
+  map default preselected.
+- Preview button renders the actual board (names, price pills, flags,
+  buildings) from real map data, all five maps including the 12-square board.
+  World Wonders layout is Richup-proportioned (Great's verdict on the square
+  4x4): corners a fraction of a side tile, wide top/bottom wonder slabs, tall
+  side slabs, purple/pink gradients with star/diamond patterns, flag coin on
+  the inner edge, price pill on the outer edge, names at natural width.
+  One explicit per-tile rect table (WONDERS_TILE_RECTS in public/app.js)
+  drives tiles, tokens, highlights, dice centre and move animation; token
+  centres are tested inside every tile rect at 360/430 (test/layout.js).
+- Owned tiles: price pill removed, solid owner-colour block on the outer edge
+  (Richup). Full tile names everywhere, no abbreviations.
+- Logs: centre log only. Trade-menu past-trades log and Log tab/pill removed;
+  the speech-bubble button is now real room chat (server-stored, survives
+  lobby -> game, unread badge).
+- Cosmetic: Zakaria the monkey joins the characters; the vacation corner is
+  Om Zakaria on every map. No app rename.
+
 # Build 7.2: four fixes from the council test
 
 Jeremy tested v7.1, sam retested two-seat at phone widths, Hatem ruled on the rules.

@@ -48,9 +48,9 @@ The board is data, not code. Each board is one JSON file in `maps/`, and the hos
 
 - **World** (default) — the Richup board: 40 spaces, 22 cities in 8 countries (Brazil, Israel, Italy, Germany, China, France, UK, US), 4 airports, 2 utilities, 3 Treasure, 3 Surprise, Earnings Tax and Premium Tax, and the four corners.
 - **Middle East** — 40 spaces, 22 cities in 8 countries (Tunisia, Morocco, Algeria, Jordan, Turkey, Saudi Arabia, UAE, Egypt), prices ascending around the board with Egypt crowning it: Luxor $340, Alexandria $370, Cairo $400, the most expensive city on the board. 4 airports (TUN, ALG, IST, CAI), 2 utilities, 3 Treasure, 3 Surprise, Earnings Tax and Premium Tax.
-- **Lucky Wheel** — Richup-style board: Turkey, Romania, Italy, Germany, China, Ireland, UK, US sets, New York $400.
+- **Lucky Wheel** — cities top and bottom, Surprise/Treasure down both sides, 16 cities in country pairs, Tax Refund +$50.
 - **Death Valley** — Canada, Germany, UK and US sets split by region, New York $400.
-- **World Wonders** — 22 wonders from Stonehenge $60 to the Pyramids of Giza $400.
+- **World Wonders** — the small board: 12 squares, 7 wonders from Petra $2,000 to Great Wall of China $3,200. $3,500 starting cash buys any one wonder; houses cost half the wonder price.
 
 ### Adding a board
 
@@ -81,7 +81,7 @@ Copy `maps/world.json`, change the `id` and `name`, then edit `groups` and `tile
 }
 ```
 
-- 40 tiles, with `go` at 0, `jail` at 10, `vacation` at 20 and `gotojail` at 30.
+- A tile count divisible by 4 (40 on the big boards, 12 on World Wonders), corners `go`/`jail`/`vacation`/`gotojail` at 0, n/4, n/2, 3n/4.
 - A `property` needs a `group`, a `price` and six `rents` (base, 1, 2, 3, 4 houses, hotel), ascending.
 - `groups` carry the colour strip, the flag or icon, the house cost and a `rentScale`.
 - `flag` points at `public/flags/<name>.svg`. Use `icon` instead for a non-flag board: an `icon` that starts with `<svg` is drawn inline (that is how the Egypt regions are marked), any other `icon` is loaded as `public/icons/<name>.svg`. If an icon or flag file is missing the tile falls back to the group's short code, so a bad path never leaves an empty square.
@@ -102,7 +102,7 @@ Copy `maps/world.json`, change the `id` and `name`, then edit `groups` and `tile
 | Starting cash and turn timer options in the lobby | `public/app.js` → `CASH_OPTIONS`, `TIMER_OPTIONS` |
 | Flag artwork | `public/flags/*.svg` |
 
-Rules the host can switch on in the lobby: x2 rent on a full country, vacation cash, auction on decline, no rent while the owner is in prison, mortgage, even build, starting cash, randomised order, turn timer.
+Rules the host can switch on in the lobby: x2 rent on a full country, Om Zakaria cash, auction on decline, no rent while the owner is in prison, mortgage, even build, starting cash, randomised order, turn timer.
 
 ## 6. What is in the box
 

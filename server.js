@@ -123,6 +123,7 @@ function roomSnapshot(room, viewerId) {
     players: room.players.map(p => ({
       id: p.id, name: p.name, color: p.color, connected: p.connected, isHost: p.id === room.hostId, bot: !!p.bot
     })),
+    chat: (room.chat || []).slice(-80),
     game: room.game ? A.viewState(room.game) : null
   };
 }
@@ -346,6 +347,8 @@ const server = http.createServer(async (req, res) => {
         }],
         status: 'lobby',
         game: null,
+        chat: [],
+        chatSeq: 0,
         clients: new Set()
       };
       rooms.set(code, room);
@@ -397,14 +400,22 @@ const server = http.createServer(async (req, res) => {
     if (type === 'settings') {
       if (player.id !== room.hostId) result = { ok: false, error: 'Only the host changes the rules.' };
       else if (room.status !== 'lobby') result = { ok: false, error: 'The game already started.' };
-      else room.settings = C.normalizeSettings(Object.assign({}, room.settings, data.settings || {}));
+      else {
+        if (data.settings && data.settings.startingCash !== undefined) room.cashCustom = true;
+        room.settings = C.normalizeSettings(Object.assign({}, room.settings, data.settings || {}));
+      }
     } else if (type === 'map') {
       const wanted = String(data.mapId || '');
       const known = Maps.list().some(m => m.id === wanted);
       if (player.id !== room.hostId) result = { ok: false, error: 'Only the host picks the board.' };
       else if (room.status !== 'lobby') result = { ok: false, error: 'The game already started.' };
       else if (!known) result = { ok: false, error: 'No board called that.' };
-      else room.mapId = wanted;
+      else {
+        room.mapId = wanted;
+        // boards carry their own starting cash (World Wonders $15,000)
+        // unless the host already picked a figure themselves
+        if (!room.cashCustom) room.settings.startingCash = Maps.get(wanted).startingCash;
+      }
     } else if (type === 'start') {
       if (player.id !== room.hostId) result = { ok: false, error: 'Only the host can start.' };
       else if (room.status !== 'lobby') result = { ok: false, error: 'Already started.' };
@@ -499,6 +510,23 @@ const server = http.createServer(async (req, res) => {
       else broadcast(room);
       sendJSON(res, 200, { ok: true, left: true });
       return;
+    } else if (type === 'chat') {
+      // simple room chat: the left speech-bubble button, Richup-style.
+      // Stored on the room so it survives lobby -> game and reconnects.
+      const text = String(data.text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 240);
+      if (!text) result = { ok: false, error: 'Say something first.' };
+      else {
+        if (!room.chat) { room.chat = []; room.chatSeq = 0; }
+        room.chat.push({
+          id: ++room.chatSeq,
+          playerId: player.id,
+          name: player.name,
+          color: player.color,
+          text,
+          at: Date.now()
+        });
+        if (room.chat.length > 200) room.chat.splice(0, room.chat.length - 200);
+      }
     } else if (type === 'game') {
       // ---- in-game actions ----
       if (!room.game) result = { ok: false, error: 'No game running.' };

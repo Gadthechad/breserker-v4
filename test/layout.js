@@ -77,6 +77,43 @@ const check = (name, ok, extra) => {
       check('no token moves across two renders of an unchanged state', t1 === t2);
       await ctx.close();
     }
+    // World Wonders: token centres inside tile rects on every square,
+    // single token and a six-token pile, at 360 and 430
+    const W = await post('/api/create', { name: 'Hatem' });
+    await post('/api/join', { code: W.code, name: 'Friend' });
+    await post('/api/action', { ...W, type: 'map', data: { mapId: 'world-wonders' } });
+    await post('/api/action', { ...W, type: 'start' });
+    for (const [w, h] of [[360, 780], [430, 900]]) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+      const page = await ctx.newPage();
+      await page.addInitScript(s => localStorage.setItem('landlord.session', JSON.stringify(s)), W);
+      await page.goto(BASE);
+      await page.waitForSelector('#screen-game.active');
+      await page.waitForTimeout(700);
+      const bad = await page.evaluate(() => {
+        const layer = document.getElementById('token-layer');
+        const out = [];
+        for (const count of [1, 6]) {
+          for (let i = 0; i < 12; i++) {
+            const el = document.createElement('div');
+            el.className = 'token'; el.style.transition = 'none'; el.innerHTML = '<div class="token-body"></div>';
+            layer.appendChild(el);
+            for (let k = 0; k < count; k++) {
+              placeToken(el, S.tileEls[i], k, count);
+              const tr = S.tileEls[i].getBoundingClientRect(), er = el.getBoundingClientRect();
+              const cx = er.left + er.width / 2, cy = er.top + er.height / 2;
+              if (!(cx >= tr.left && cx <= tr.right && cy >= tr.top && cy <= tr.bottom)) {
+                out.push('tile ' + i + ' pile ' + count + ' #' + k);
+              }
+            }
+            el.remove();
+          }
+        }
+        return out;
+      });
+      check('wonders token centres inside tile rects every square at ' + w, bad.length === 0, bad.join('; '));
+      await ctx.close();
+    }
     await browser.close();
   } finally {
     server.kill();

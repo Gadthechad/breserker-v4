@@ -2,8 +2,8 @@
   "id": "lucky-wheel",
   "name": "Lucky Wheel",
   "icon": "clover",
-  "tagline": "8 countries · 22 cities",
-  "pricingNote": "Richup-style layout on the original 60 to 400 price ladder.",
+  "tagline": "8 countries · 16 cities",
+  "pricingNote": "Exact Richup Lucky Wheel layout: cities top and bottom, Surprise and Treasure down both sides.",
   "currency": "$",
   "goSalary": 200,
   "jailFine": 50,
@@ -86,10 +86,6 @@
       ]
     },
     {
-      "type": "treasure",
-      "name": "Treasure"
-    },
-    {
       "type": "property",
       "name": "Istanbul",
       "group": "tr",
@@ -102,16 +98,6 @@
         355,
         495
       ]
-    },
-    {
-      "type": "tax",
-      "name": "Earnings Tax",
-      "percent": 10
-    },
-    {
-      "type": "airport",
-      "name": "TLV Airport",
-      "price": 200
     },
     {
       "type": "property",
@@ -142,26 +128,9 @@
       ]
     },
     {
-      "type": "surprise",
-      "name": "Surprise"
-    },
-    {
-      "type": "property",
-      "name": "Cluj",
-      "group": "ro",
-      "price": 130,
-      "rents": [
-        10,
-        50,
-        140,
-        440,
-        600,
-        740
-      ]
-    },
-    {
-      "type": "jail",
-      "name": "Prison"
+      "type": "airport",
+      "name": "TLV Airport",
+      "price": 200
     },
     {
       "type": "property",
@@ -176,11 +145,6 @@
         630,
         760
       ]
-    },
-    {
-      "type": "utility",
-      "name": "Power Company",
-      "price": 150
     },
     {
       "type": "property",
@@ -198,25 +162,6 @@
     },
     {
       "type": "property",
-      "name": "Naples",
-      "group": "it",
-      "price": 170,
-      "rents": [
-        13,
-        65,
-        185,
-        520,
-        730,
-        925
-      ]
-    },
-    {
-      "type": "airport",
-      "name": "MUC Airport",
-      "price": 200
-    },
-    {
-      "type": "property",
       "name": "Munich",
       "group": "de",
       "price": 180,
@@ -227,24 +172,6 @@
         540,
         760,
         950
-      ]
-    },
-    {
-      "type": "treasure",
-      "name": "Treasure"
-    },
-    {
-      "type": "property",
-      "name": "Frankfurt",
-      "group": "de",
-      "price": 190,
-      "rents": [
-        15,
-        70,
-        210,
-        560,
-        760,
-        960
       ]
     },
     {
@@ -262,26 +189,51 @@
       ]
     },
     {
-      "type": "vacation",
-      "name": "Vacation"
+      "type": "jail",
+      "name": "Prison"
     },
     {
-      "type": "property",
-      "name": "Shenzhen",
-      "group": "cn",
-      "price": 210,
-      "rents": [
-        18,
-        90,
-        240,
-        680,
-        850,
-        1000
-      ]
+      "type": "treasure",
+      "name": "Treasure"
+    },
+    {
+      "type": "tax",
+      "name": "Earnings Tax",
+      "percent": 10
     },
     {
       "type": "surprise",
       "name": "Surprise"
+    },
+    {
+      "type": "treasure",
+      "name": "Treasure"
+    },
+    {
+      "type": "airport",
+      "name": "MUC Airport",
+      "price": 200
+    },
+    {
+      "type": "surprise",
+      "name": "Surprise"
+    },
+    {
+      "type": "treasure",
+      "name": "Treasure"
+    },
+    {
+      "type": "tax",
+      "name": "Premium Tax",
+      "amount": 75
+    },
+    {
+      "type": "surprise",
+      "name": "Surprise"
+    },
+    {
+      "type": "vacation",
+      "name": "Om Zakaria"
     },
     {
       "type": "property",
@@ -312,11 +264,6 @@
       ]
     },
     {
-      "type": "airport",
-      "name": "CDG Airport",
-      "price": 200
-    },
-    {
       "type": "property",
       "name": "Belfast",
       "group": "ie",
@@ -329,11 +276,6 @@
         950,
         1100
       ]
-    },
-    {
-      "type": "utility",
-      "name": "Water Company",
-      "price": 150
     },
     {
       "type": "property",
@@ -350,22 +292,9 @@
       ]
     },
     {
-      "type": "property",
-      "name": "Cork",
-      "group": "ie",
-      "price": 290,
-      "rents": [
-        25,
-        120,
-        380,
-        850,
-        1050,
-        1250
-      ]
-    },
-    {
-      "type": "gotojail",
-      "name": "Go to Prison"
+      "type": "airport",
+      "name": "CDG Airport",
+      "price": 200
     },
     {
       "type": "property",
@@ -383,24 +312,6 @@
     },
     {
       "type": "property",
-      "name": "Liverpool",
-      "group": "gb",
-      "price": 310,
-      "rents": [
-        28,
-        140,
-        420,
-        975,
-        1175,
-        1350
-      ]
-    },
-    {
-      "type": "treasure",
-      "name": "Tax Refund"
-    },
-    {
-      "type": "property",
       "name": "London",
       "group": "gb",
       "price": 320,
@@ -412,15 +323,6 @@
         1200,
         1400
       ]
-    },
-    {
-      "type": "airport",
-      "name": "JFK Airport",
-      "price": 200
-    },
-    {
-      "type": "surprise",
-      "name": "Surprise"
     },
     {
       "type": "property",
@@ -437,11 +339,6 @@
       ]
     },
     {
-      "type": "tax",
-      "name": "Premium Tax",
-      "amount": 75
-    },
-    {
       "type": "property",
       "name": "New York",
       "group": "us",
@@ -454,6 +351,95 @@
         1700,
         2000
       ]
+    },
+    {
+      "type": "gotojail",
+      "name": "Go to Prison"
+    },
+    {
+      "type": "treasure",
+      "name": "Treasure"
+    },
+    {
+      "type": "surprise",
+      "name": "Surprise"
+    },
+    {
+      "type": "tax",
+      "name": "Premium Tax",
+      "amount": 75
+    },
+    {
+      "type": "treasure",
+      "name": "Treasure"
+    },
+    {
+      "type": "airport",
+      "name": "JFK Airport",
+      "price": 200
+    },
+    {
+      "type": "surprise",
+      "name": "Surprise"
+    },
+    {
+      "type": "refund",
+      "name": "Tax Refund",
+      "amount": 50
+    },
+    {
+      "type": "treasure",
+      "name": "Treasure"
+    },
+    {
+      "type": "surprise",
+      "name": "Surprise"
     }
-  ]
+  ],
+  "cards": {
+    "surprise": [
+      {
+        "text": "Advance to Start. Collect $500.",
+        "effect": {
+          "kind": "move",
+          "tile": 0
+        }
+      },
+      {
+        "text": "Advance to the next airport.",
+        "effect": {
+          "kind": "nearest",
+          "type": "airport"
+        }
+      },
+      {
+        "text": "Go back three steps.",
+        "effect": {
+          "kind": "back",
+          "steps": 3
+        }
+      },
+      {
+        "text": "Stock dividend. Collect $60.",
+        "effect": {
+          "kind": "collect",
+          "amount": 60
+        }
+      },
+      {
+        "text": "Tax. Pay $20.",
+        "effect": {
+          "kind": "pay",
+          "amount": 20
+        }
+      },
+      {
+        "text": "Advance to the next airport.",
+        "effect": {
+          "kind": "nearest",
+          "type": "airport"
+        }
+      }
+    ]
+  }
 }

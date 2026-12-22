@@ -43,7 +43,7 @@ const S = {
 
 const SETTINGS_META = [
   { key: 'doubleRentFullSet', title: 'x2 rent on a full country', sub: 'Own every city in a country and the base rent doubles before any houses.', type: 'toggle' },
-  { key: 'vacationCash', title: 'Vacation cash', sub: 'Taxes and bank payments collect on Vacation. Whoever lands there takes the pot.', type: 'toggle' },
+  { key: 'vacationCash', title: 'Om Zakaria cash', sub: 'Taxes and bank payments collect at Om Zakaria. Whoever lands there takes the pot.', type: 'toggle' },
   { key: 'auction', title: 'Auction', sub: 'If someone declines a property, it goes to the highest bidder.', type: 'toggle' },
   { key: 'noRentInPrison', title: "Don't collect rent while in prison", sub: 'No rent is paid on property whose owner is in prison.', type: 'toggle' },
   { key: 'mortgage', title: 'Mortgage', sub: 'Mortgage a property for 50% of its cost. No rent while mortgaged.', type: 'toggle' },
@@ -52,8 +52,40 @@ const SETTINGS_META = [
   { key: 'randomizeOrder', title: 'Randomize player order', sub: 'Shuffle the turn order when the game begins.', type: 'toggle' },
   { key: 'turnTimer', title: 'Turn timer', sub: 'Auto-plays the turn when the clock runs out. Off by default.', type: 'timer' }
 ];
-const CASH_OPTIONS = [1000, 1500, 2000, 2500, 3000, 5000, 10000];
+const CASH_OPTIONS = [1000, 1500, 2000, 2500, 3000, 3200, 3500, 4000, 5000, 7500, 10000, 15000, 20000];
+const WONDERS_CASH_OPTIONS = [3000, 3500, 4000, 5000];
 const TIMER_OPTIONS = [{ v: 0, label: 'Off' }, { v: 30, label: '30s' }, { v: 60, label: '60s' }, { v: 120, label: '2 min' }];
+/* World Wonders layout: ONE explicit per-tile rect table (fractions of
+   the board box) drives the tile grid, token placement, highlights,
+   the dice centre and move animation, so a non-uniform ring can never
+   drift between systems. Hierarchy: corners are a fraction of a side
+   tile, wonders get the room, Surprise is corner-tier. */
+const WONDERS_COL_FR = [0.72, 2.58, 2.58, 0.72];
+const WONDERS_ROW_FR = [0.82, 2.38, 2.38, 0.82];
+const WONDERS_TILE_RECTS = [
+  { i: 0,  row: 1, col: 1, x: 0,      y: 0,      w: 0.1091, h: 0.1281 },
+  { i: 1,  row: 1, col: 2, x: 0.1091, y: 0,      w: 0.3909, h: 0.1281 },
+  { i: 2,  row: 1, col: 3, x: 0.5,    y: 0,      w: 0.3909, h: 0.1281 },
+  { i: 3,  row: 1, col: 4, x: 0.8909, y: 0,      w: 0.1091, h: 0.1281 },
+  { i: 4,  row: 2, col: 4, x: 0.8909, y: 0.1281, w: 0.1091, h: 0.3719 },
+  { i: 5,  row: 3, col: 4, x: 0.8909, y: 0.5,    w: 0.1091, h: 0.3719 },
+  { i: 6,  row: 4, col: 4, x: 0.8909, y: 0.8719, w: 0.1091, h: 0.1281 },
+  { i: 7,  row: 4, col: 3, x: 0.5,    y: 0.8719, w: 0.3909, h: 0.1281 },
+  { i: 8,  row: 4, col: 2, x: 0.1091, y: 0.8719, w: 0.3909, h: 0.1281 },
+  { i: 9,  row: 4, col: 1, x: 0,      y: 0.8719, w: 0.1091, h: 0.1281 },
+  { i: 10, row: 3, col: 1, x: 0,      y: 0.5,    w: 0.1091, h: 0.3719 },
+  { i: 11, row: 2, col: 1, x: 0,      y: 0.1281, w: 0.1091, h: 0.3719 }
+];
+const WONDERS_CENTRE_RECT = { row: '2 / 4', col: '2 / 4', x: 0.1091, y: 0.1281, w: 0.7818, h: 0.7438 };
+function wondersGridCss(fr) {
+  return fr.map(v => 'minmax(0,' + v + 'fr)').join(' ');
+}
+function tileLayoutRect(i, count, boardW, boardH) {
+  if (count > 12 || !WONDERS_TILE_RECTS[i]) return null;
+  const r = WONDERS_TILE_RECTS[i];
+  return { x: r.x * boardW, y: r.y * boardH, w: r.w * boardW, h: r.h * boardH, row: r.row, col: r.col };
+}
+
 
 /* ---------------- boot ---------------- */
 
@@ -116,9 +148,9 @@ function boot() {
   $('#btn-start').addEventListener('click', () => post('start'));
   $('#lobby-leave').addEventListener('click', leaveRoom);
   $('#btn-side').addEventListener('click', () => { S.tab = 'trade'; renderGame(); toggleSideSheet(true); });
-  $('#btn-chat').addEventListener('click', () => { S.tab = 'log'; renderGame(); toggleSideSheet(true); });
+  $('#btn-chat').addEventListener('click', () => { S.tab = 'chat'; renderGame(); toggleSideSheet(true); });
   const chatTop = $('#btn-chat-top');
-  if (chatTop) chatTop.addEventListener('click', () => { S.tab = 'log'; renderGame(); toggleSideSheet(true); });
+  if (chatTop) chatTop.addEventListener('click', () => { S.tab = 'chat'; renderGame(); toggleSideSheet(true); });
   const leaveBtn = $('#btn-leave-game');
   if (leaveBtn) leaveBtn.addEventListener('click', () => {
     // one tap asks, the second tap leaves: a mis-tap must not end your seat
@@ -616,8 +648,8 @@ function plural(n, one, many) {
   return n + ' ' + (n === 1 ? one : many);
 }
 
-/* ---- v6 characters -------------------------------------------------------
-   Eight original SVG pawns. The server has no character field, so this is a
+/* ---- characters ----------------------------------------------------------
+   Nine original SVG pawns (Zakaria the monkey joined in v7.3). The server has no character field, so this is a
    client-side identity: your own pick is kept in localStorage and applied to
    your token/avatar on your screen; everyone else gets a distinct character
    by seat order (skipping yours, so no two pawns on your board ever match).
@@ -631,7 +663,8 @@ const CHARACTERS = [
   { id: 'frog',   label: 'Frog' },
   { id: 'panda',  label: 'Panda' },
   { id: 'alien',  label: 'Alien' },
-  { id: 'fox',    label: 'Fox' }
+  { id: 'fox',    label: 'Fox' },
+  { id: 'zakaria', label: 'Zakaria' }
 ];
 const CHAR_GLYPH = {
   robot: '<rect x="23" y="6" width="2.4" height="6" rx="1.2" fill="#fff"/><circle cx="24" cy="5.4" r="2.8" fill="#ffd166" stroke="#171128" stroke-width="1.4"/>' +
@@ -676,6 +709,16 @@ const CHAR_GLYPH = {
     '<circle cx="15.6" cy="18" r="1.3" fill="#fff"/><circle cx="29.6" cy="18" r="1.3" fill="#fff"/>' +
     '<path d="M20 32.5c1.4 1.2 6.6 1.2 8 0" fill="none" stroke="#171128" stroke-width="1.8" stroke-linecap="round"/>' +
     '<path d="M24 5V2.5" stroke="#171128" stroke-width="2" stroke-linecap="round"/><circle cx="24" cy="3.4" r="0.1" fill="none"/>',
+  zakaria: '<circle cx="10" cy="22" r="6.5" fill="#a9713f" stroke="#171128" stroke-width="2"/>' +
+    '<circle cx="38" cy="22" r="6.5" fill="#a9713f" stroke="#171128" stroke-width="2"/>' +
+    '<circle cx="10" cy="22" r="3" fill="#e8c39a"/><circle cx="38" cy="22" r="3" fill="#e8c39a"/>' +
+    '<ellipse cx="24" cy="24" rx="14" ry="13" fill="#a9713f" stroke="#171128" stroke-width="2"/>' +
+    '<ellipse cx="24" cy="27" rx="10" ry="8.5" fill="#e8c39a"/>' +
+    '<circle cx="18.5" cy="22" r="2.3" fill="#171128"/><circle cx="29.5" cy="22" r="2.3" fill="#171128"/>' +
+    '<circle cx="19.3" cy="21.2" r=".8" fill="#fff"/><circle cx="30.3" cy="21.2" r=".8" fill="#fff"/>' +
+    '<ellipse cx="24" cy="28.5" rx="2.2" ry="1.5" fill="#8a5a30"/>' +
+    '<path d="M18.5 32.5c2 2.2 9 2.2 11 0" fill="none" stroke="#171128" stroke-width="1.8" stroke-linecap="round"/>' +
+    '<path d="M17 13c2-2.4 4.5-3.6 7-3.6s5 1.2 7 3.6" fill="none" stroke="#171128" stroke-width="2" stroke-linecap="round"/>',
   fox: '<path d="M12 22 L9 6 L22 13 Z" fill="#ff8a3c" stroke="#171128" stroke-width="2" stroke-linejoin="round"/>' +
     '<path d="M36 22 L39 6 L26 13 Z" fill="#ff8a3c" stroke="#171128" stroke-width="2" stroke-linejoin="round"/>' +
     '<path d="M13.5 17 L12 10.5 L19 14 Z" fill="#5b3418"/><path d="M34.5 17 L36 10.5 L29 14 Z" fill="#5b3418"/>' +
@@ -857,30 +900,54 @@ const MAP_ART = {
     '<path d="M6 12l11-4 14 5 11-4v28l-11 4-14-5-11 4z"/><path d="M17 8v28M31 13v28"/></svg>'
 };
 
-/* Mini board from the map list's preview[40]: one cell per tile on the
-   11x11 perimeter, group colour muted into the board navy, corners and
-   special squares quiet, the map's glyph in the middle. No preview from
-   the server yet -> a plain muted ring, never a broken card. */
-function miniBoardHtml(m, big) {
-  const prev = (m && Array.isArray(m.preview) && m.preview.length === 40) ? m.preview : null;
+/* Board preview from the map list's real tiles: the actual board with
+   names, price pills, flag coins and building markers, at whatever size
+   the board really is (40 squares, or 12 on World Wonders). The lobby
+   card shows it small; the Preview button opens it big enough to read. */
+function previewBoardHtml(m, big) {
+  const tiles = (m && Array.isArray(m.preview)) ? m.preview : [];
+  const count = tiles.length || 40;
+  const q = Math.max(1, Math.round(count / 4));
   let cells = '';
-  for (let i = 0; i < 40; i++) {
-    const pos = tileGridPos(i);
-    const cell = prev ? (prev[i] || {}) : {};
-    const corner = (i === 0 || i === 10 || i === 20 || i === 30);
-    const hex = (typeof cell.c === 'string' && /^#[0-9a-fA-F]{6}$/.test(cell.c)) ? cell.c : null;
-    let bg;
-    if (hex) bg = 'color-mix(in srgb, ' + hex + ' 62%, #232038)';
-    else if (corner) bg = '#17142c';
-    else if (cell.t === 'treasure' || cell.t === 'surprise') bg = '#332b52';
-    else if (cell.t === 'airport' || cell.t === 'utility' || cell.t === 'tax') bg = '#2b3350';
-    else bg = '#2a2547';
-    cells += '<i style="grid-row:' + pos.r + ';grid-column:' + pos.c + ';background:' + bg + '"></i>';
+  for (let i = 0; i < count; i++) {
+    const t = tiles[i] || { type: 'go', name: '' };
+    const pos = tileGridPos(i, count);
+    const corner = i % q === 0;
+    const hex = (typeof t.c === 'string' && /^#[0-9a-fA-F]{6}$/.test(t.c)) ? t.c : null;
+    let pill = '';
+    if (t.price) pill = t.price + ' $';
+    else if (t.percent) pill = '%' + t.percent;
+    else if (t.amount) pill = t.amount + ' $';
+    const label = corner ? cornerLabel(t.type) : t.name;
+    const art = t.flag
+      ? '<span class="pv-flag"><img src="/flags/' + esc(t.flag) + '.svg" alt="" draggable="false"></span>'
+      : (corner ? '<span class="pv-ico">' + (CORNER_ICON[t.type] || '') + '</span>'
+                : '<span class="pv-ico">' + kindIcon(t) + '</span>');
+    const ownerBlock = t.owner
+      ? '<span class="pv-owner" style="background:' + esc(t.ownerColor || '#8b6ce0') + '"></span>' : '';
+    const buildings = t.houses ? housesHtml(t) : '';
+    cells += '<span class="pv-tile pv-i' + i + ' ' + edgeClass(i, count) + ' k-' + esc(t.type) + (corner ? ' corner' : '') + '"' +
+      ' style="grid-row:' + pos.r + ';grid-column:' + pos.c +
+      (hex ? ';--g:' + hex : '') + '">' +
+      ownerBlock +
+      (t.type === 'jail' ? '<span class="pv-lane">Passing by</span>' : '') +
+      (!t.owner && pill && !corner ? '<span class="pv-price">' + esc(pill) + '</span>' : '') +
+      '<span class="pv-name">' + esc(label) + '</span>' + art + buildings + '</span>';
   }
-  return '<span class="mini-board' + (big ? ' big' : '') + '" aria-hidden="true">' + cells +
-    '<span class="mini-centre">' + (MAP_ART[m.icon] || MAP_ART.map) +
+  // World Wonders proportions come from the Richup screenshot: narrow
+  // corners, wide top/bottom slabs, tall side slabs (2 per side). The
+  // old equal grid inverted that - portrait top tiles, landscape sides.
+  const small = count <= 12;
+  const cols = small ? wondersGridCss(WONDERS_COL_FR)
+    : 'minmax(0,1.35fr) repeat(' + Math.max(1, q - 1) + ', minmax(0,1fr)) minmax(0,1.35fr)';
+  const rows = small ? wondersGridCss(WONDERS_ROW_FR) : cols;
+  return '<span class="pv-board' + (big ? ' big' : '') + (small ? ' small-board' : '') + '"' +
+    ' style="grid-template-columns:' + cols + ';grid-template-rows:' + rows + '" aria-hidden="true">' + cells +
+    '<span class="pv-centre" style="grid-row:2 / ' + (q + 1) + ';grid-column:2 / ' + (q + 1) + '">' +
+    (MAP_ART[m.icon] || MAP_ART.map) +
     (big ? '<b>' + esc(m.name) + '</b>' : '') + '</span></span>';
 }
+function miniBoardHtml(m, big) { return previewBoardHtml(m, big); }
 
 function renderMapPicker() {
   const snap = S.snap;
@@ -954,7 +1021,7 @@ function renderSettings() {
     if (meta.type === 'toggle') {
       control = '<button class="switch ' + (s[meta.key] ? 'on' : '') + (isHost ? '' : ' disabled') + '" data-toggle="' + meta.key + '" aria-label="' + esc(meta.title) + '"></button>';
     } else if (meta.type === 'cash') {
-      const opts = CASH_OPTIONS.slice();
+      const opts = (snap.mapId === 'world-wonders' ? WONDERS_CASH_OPTIONS : CASH_OPTIONS).slice();
       if (opts.indexOf(s.startingCash) === -1) opts.push(s.startingCash);
       opts.sort((a, b) => a - b);
       control = '<select class="select" data-select="startingCash"' + (isHost ? '' : ' disabled') + '>' +
@@ -1270,7 +1337,8 @@ const GROUP_FALLBACK = {
   utility: '#8fe3c4',
   treasure: '#ffb35c',
   surprise: '#8b5cff',
-  tax: '#ff7a7a'
+  tax: '#ff7a7a',
+  refund: '#5be08a'
 };
 const SVG = {
   // Start: two bold chevrons, the way the real board points you round
@@ -1286,11 +1354,12 @@ const SVG = {
   surprise: '<svg viewBox="0 0 24 24"><path d="M12 2.4c-4 0-7 2.8-7 6.3 0 .95.72 1.66 1.62 1.66s1.62-.71 1.62-1.66c0-1.75 1.6-3 3.76-3s3.76 1.25 3.76 3c0 1.55-.95 2.25-2.4 3.15-1.6 1-2.6 2-2.6 3.9v.6c0 .9.7 1.6 1.6 1.6s1.6-.7 1.6-1.6c0-1 .5-1.4 1.8-2.3 1.8-1.2 3.2-2.5 3.2-5.1 0-3.5-3-6.3-7-6.3z" fill="#ff6ba8"/><circle cx="12" cy="19.7" r="1.95" fill="#ff6ba8"/></svg>',
   treasure: '<svg viewBox="0 0 24 24"><rect x="2.6" y="9.2" width="18.8" height="11.6" rx="2.2" fill="#b46f1e"/><path d="M2.6 11.4a2.2 2.2 0 0 1 2.2-2.2h14.4a2.2 2.2 0 0 1 2.2 2.2V13H2.6z" fill="#f0a93c"/><rect x="2.6" y="13" width="18.8" height="1.7" fill="#7d470f"/><rect x="10" y="11.8" width="4" height="5.2" rx="1.1" fill="#ffe07a"/><circle cx="12" cy="14.1" r=".95" fill="#7d470f"/></svg>',
   tax: '<svg viewBox="0 0 24 24"><path d="M5 2.6h14v18.8l-2.35-1.65L14.3 21.4 12 19.75 9.7 21.4l-2.35-1.65L5 21.4z" fill="#ece7ff"/><rect x="7.8" y="6" width="8.4" height="1.7" rx=".85" fill="#7b6bb5"/><rect x="7.8" y="9.6" width="8.4" height="1.7" rx=".85" fill="#7b6bb5"/><rect x="7.8" y="13.2" width="5" height="1.7" rx=".85" fill="#7b6bb5"/></svg>',
+  refund: '<svg viewBox="0 0 24 24"><rect x="2.6" y="7" width="18.8" height="10.5" rx="1.8" fill="#35c46b"/><rect x="2.6" y="7" width="18.8" height="3" rx="1.5" fill="#5be08a"/><circle cx="12" cy="12.2" r="3" fill="#d8ffd8"/><text x="12" y="14.6" text-anchor="middle" font-size="6.5" font-weight="900" fill="#14532d">$</text></svg>',
   // Go to prison: a plain white skull, like the reference corner
   gotojail: '<svg viewBox="0 0 24 24" fill="none" stroke="#f2eefc" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 17.5v-3C5 13.2 4 11.3 4 9 4 5.4 7.6 2.8 12 2.8S20 5.4 20 9c0 2.3-1 4.2-2.5 5.5v3"/><path d="M6.5 17.5h11M9 17.5v3M12 17.5v3M15 17.5v3"/><circle cx="8.8" cy="10.5" r="1.7" fill="#f2eefc" stroke="none"/><circle cx="15.2" cy="10.5" r="1.7" fill="#f2eefc" stroke="none"/><path d="M12 13l-1 2h2z" fill="#f2eefc" stroke="none"/></svg>'
 };
 const CORNER_ICON = { go: SVG.go, jail: SVG.jail, vacation: SVG.vacation, gotojail: SVG.gotojail };
-const KIND_ICON = { airport: SVG.airport, utility: SVG.utility, surprise: SVG.surprise, treasure: SVG.treasure, tax: SVG.tax };
+const KIND_ICON = { airport: SVG.airport, utility: SVG.utility, surprise: SVG.surprise, treasure: SVG.treasure, tax: SVG.tax, refund: SVG.refund };
 // A tax square shows a percent sheet when it takes a share, a diamond ring
 // when it takes a flat amount.
 function kindIcon(t) {
@@ -1300,33 +1369,66 @@ function kindIcon(t) {
 
 // Same ring as Richup: Start top-left, then clockwise along the top,
 // down the right side, right to left along the bottom, up the left side.
-function tileGridPos(i) {
+// Sized from the board itself: 40 squares -> 11x11, World Wonders'
+// 12 squares -> 4x4 with two squares between corners.
+function boardSide(count) { return Math.max(1, Math.round((count || 40) / 4)); }
+function tileGridPos(i, count) {
+  const q = boardSide(count || 40);
   if (i === 0) return { r: 1, c: 1 };
-  if (i <= 9) return { r: 1, c: 1 + i };
-  if (i === 10) return { r: 1, c: 11 };
-  if (i <= 19) return { r: 1 + (i - 10), c: 11 };
-  if (i === 20) return { r: 11, c: 11 };
-  if (i <= 29) return { r: 11, c: 11 - (i - 20) };
-  if (i === 30) return { r: 11, c: 1 };
-  return { r: 11 - (i - 30), c: 1 };
+  if (i < q) return { r: 1, c: 1 + i };
+  if (i === q) return { r: 1, c: q + 1 };
+  if (i < q * 2) return { r: 1 + (i - q), c: q + 1 };
+  if (i === q * 2) return { r: q + 1, c: q + 1 };
+  if (i < q * 3) return { r: q + 1, c: q + 1 - (i - q * 2) };
+  if (i === q * 3) return { r: q + 1, c: 1 };
+  return { r: q + 1 - (i - q * 3), c: 1 };
 }
 
-function edgeClass(i) {
-  if (i === 0 || i === 10 || i === 20 || i === 30) return 'corner';
-  if (i < 10) return 'edge-top';
-  if (i < 20) return 'edge-right';
-  if (i < 30) return 'edge-bottom';
+function edgeClass(i, count) {
+  const q = boardSide(count || 40);
+  if (i % q === 0) return 'corner';
+  if (i < q) return 'edge-top';
+  if (i < q * 2) return 'edge-right';
+  if (i < q * 3) return 'edge-bottom';
   return 'edge-left';
 }
 
 function buildBoardIfNeeded() {
-  if (S.tileEls.length === 40) return;
+  const g = S.snap && S.snap.game;
+  const count = g ? g.tiles.length : 40;
+  if (S.tileEls.length === count && S.boardBuiltFor === count) return;
   const board = $('#board');
+  S.tileEls.forEach(el => { if (el && el.parentNode) el.parentNode.removeChild(el); });
+  S.tileEls = [];
+  const q = boardSide(count);
+  const grid = '1.35fr repeat(' + Math.max(1, q - 1) + ', minmax(0, 1fr)) 1.35fr';
+  if (count <= 12) {
+    // Richup World Wonders proportions: narrow corners, wide top/bottom
+    // slabs, tall side slabs - not a square-ish 4x4 of equal tiles.
+    board.style.gridTemplateColumns = wondersGridCss(WONDERS_COL_FR);
+    board.style.gridTemplateRows = wondersGridCss(WONDERS_ROW_FR);
+  } else {
+    board.style.gridTemplateColumns = grid;
+    board.style.gridTemplateRows = grid;
+  }
+  board.dataset.count = String(count);
+  board.classList.toggle('small-board', count <= 12);
+  const centre = $('#board-center');
+  if (centre) {
+    if (count <= 12) {
+      centre.style.gridColumn = WONDERS_CENTRE_RECT.col;
+      centre.style.gridRow = WONDERS_CENTRE_RECT.row;
+    } else {
+      centre.style.gridColumn = '2 / ' + (q + 1);
+      centre.style.gridRow = '2 / ' + (q + 1);
+    }
+  }
   const frag = document.createDocumentFragment();
-  for (let i = 0; i < 40; i++) {
-    const pos = tileGridPos(i);
+  for (let i = 0; i < count; i++) {
+    const rect = tileLayoutRect(i, count, 1, 1);
+    const pos = rect ? { r: rect.row, c: rect.col } : tileGridPos(i, count);
     const el = document.createElement('div');
-    el.className = 'tile ' + edgeClass(i);
+    el.className = 'tile ' + edgeClass(i, count);
     el.dataset.i = String(i);
     el.style.gridRow = String(pos.r);
     el.style.gridColumn = String(pos.c);
@@ -1334,9 +1436,12 @@ function buildBoardIfNeeded() {
     S.tileEls[i] = el;
   }
   board.appendChild(frag);
+  S.boardBuiltFor = count;
   S.layout = null;
+  S.houses = {};
   const layer = $('#token-layer');
   if (layer) layer.innerHTML = '';
+  S.tokenEls = {};
 }
 
 function groupColor(g, tile) {
@@ -1382,7 +1487,7 @@ function rgba(hex, a) {
   return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
 }
 
-const CORNER_LABEL = { go: 'START', jail: 'In Prison', vacation: 'Vacation', gotojail: 'Go to prison' };
+const CORNER_LABEL = { go: 'START', jail: 'In Prison', vacation: 'Om Zakaria', gotojail: 'Go to prison' };
 function cornerLabel(type) { return CORNER_LABEL[type] || ''; }
 
 // White on a dark colour, near-black on a light one (deed banner).
@@ -1397,22 +1502,10 @@ function readableOn(hex) {
 /* Full names, always. Side tiles run the name vertically along the tile
    (the Richup way) so "Manchester" fits whole; top/bottom names wrap at
    the space and shrink a touch. No SALVA, no TREA-SURE, no VENI-CE. */
-const TILE_SHORT = {
-  'Water Company': 'Water Co.', 'Power Company': 'Power Co.',
-  'Christ the Redeemer': 'Christ Redeemer', 'Great Wall of China': 'Great Wall',
-  'Pyramids of Giza': 'Pyramids', 'Statue of Liberty': 'Liberty',
-  'Sydney Opera House': 'Opera House', 'Sagrada Família': 'Sagrada',
-  'San Francisco': 'San Francisco', 'Earnings Tax': 'Earnings Tax',
-  'JFK Airport': 'JFK', 'MUC Airport': 'MUC', 'CDG Airport': 'CDG',
-  'TLV Airport': 'TLV', 'Premium Tax': 'Premium',
-  'Neuschwanstein': 'Neuschwan.'
-};
 function shortTileName(t) {
-  const n = String(t.name || '');
-  if (TILE_SHORT[n]) return TILE_SHORT[n];
-  // airport tiles carry a plane icon; the code alone is the readable name
-  if (t.type === 'airport') return n.replace(/ Airport$/, '');
-  return n;
+  // Full names, always (Richup fits them on two lines; the fitter shrinks
+  // a long name, it never chops it into an abbreviation).
+  return String(t.name || '');
 }
 
 /* Buildings, Richup-minimal: ONE small white house glyph with the count
@@ -1442,10 +1535,10 @@ function updateTiles() {
     const t = g.tiles[i];
     const el = S.tileEls[i];
     if (!el) continue;
-    const isCorner = (i === 0 || i === 10 || i === 20 || i === 30);
+    const isCorner = i % boardSide(g.tiles.length) === 0;
     const color = groupColor(g, t);
     const owner = t.owner ? g.players.find(p => p.id === t.owner) : null;
-    el.className = 'tile ' + edgeClass(i) + ' k-' + t.type +
+    el.className = 'tile ti-' + i + ' ' + edgeClass(i, g.tiles.length) + ' k-' + t.type +
       (owner ? ' owned' : '') + (t.mortgaged ? ' mortgaged' : '') +
       (t.houses > 0 ? ' has-houses' : '') + (isCorner ? ' corner' : '');
     el.style.setProperty('--g', color);
@@ -1467,24 +1560,28 @@ function updateTiles() {
     let html = '';
     if (isCorner) {
       el.classList.add('c' + i);
+      el.classList.add('c-' + t.type);
       // Prison keeps its passing-by lane along the outer edge
       if (t.type === 'jail') html += '<div class="clane">Passing by</div>';
       html += '<div class="cico">' + (CORNER_ICON[t.type] || '') + '</div>';
       html += '<div class="clabel">' + esc(cornerLabel(t.type)) + '</div>';
-      // The money sitting on Vacation, as one quiet pill.
+      // The money sitting at Om Zakaria, as one quiet pill.
       if (t.type === 'vacation' && g.pot > 0) {
         html += '<div class="csub">' + esc(cur) + g.pot + '</div>';
       }
     } else {
-      /* Calm tile, three things only: a small grey price pill on the outer
-         edge ("280$"), the full name, and the flag coin on the inner edge.
-         Ownership is the tile washed in the owner's colour (CSS) - no
-         initial badge, no character dot, no coloured strip. */
+      /* Calm tile: a small grey price pill on the outer edge ("280 $",
+         "%10", "75 $"), the full name, and the flag coin on the inner
+         edge. Once bought the price goes away and that outer block turns
+         solid owner colour, Richup-style, so ownership is the first
+         thing you see on a phone - a price still showing reads as
+         "for sale". Rent stays one tap away on the deed. */
       let pill = '';
-      if (t.price) pill = t.price + esc(cur);
+      if (t.price) pill = t.price + ' ' + esc(cur);
       else if (t.percent) pill = '%' + t.percent;
-      else if (t.amount) pill = t.amount + esc(cur);
-      if (pill) html += '<div class="tprice"><span>' + pill + '</span></div>';
+      else if (t.amount) pill = t.amount + ' ' + esc(cur);
+      if (owner) html += '<div class="owner-block" aria-hidden="true"></div>';
+      else if (pill) html += '<div class="tprice"><span>' + pill + '</span></div>';
 
       if (t.type === 'property') {
         const coin = tileArt(g, t) || '<span class="glyph">' + MAP_ART.temple + '</span>';
@@ -1779,7 +1876,10 @@ function boardLayout(force) {
   const br = board.getBoundingClientRect();
   if (!br.width || !br.height) return null;         // not laid out yet
   if (!force && S.layout && S.layout.w === Math.round(br.width) && S.layout.h === Math.round(br.height)) return S.layout;
-  const tiles = S.tileEls.map(el => {
+  const count = S.tileEls.length;
+  const tiles = S.tileEls.map((el, i) => {
+    const rect = tileLayoutRect(i, count, br.width, br.height);
+    if (rect) return rect;
     const r = el.getBoundingClientRect();
     return { x: r.left - br.left, y: r.top - br.top, w: r.width, h: r.height };
   });
@@ -2062,7 +2162,7 @@ function renderCenter() {
 
   if (pot) {
     if (g.settings.vacationCash && g.pot > 0) {
-      pot.textContent = 'Vacation pot: $' + g.pot;
+      pot.textContent = 'Om Zakaria pot: $' + g.pot;
       pot.style.display = '';
     } else {
       pot.style.display = 'none';
@@ -2255,6 +2355,7 @@ function renderGame() {
   }
   if (!inc.length) { S.seenTrade = null; S.tradeBannerDismissed = null; }
   renderTradeBanner();
+  renderChatBadge(snap);
 
 }
 
@@ -2285,15 +2386,27 @@ function renderPanel() {
   badge.classList.toggle('hidden', incoming.length === 0);
 
   const panel = $('#panel');
+  // chat: a snapshot landing mid-typing must not eat the draft, so while
+  // the input has focus only the message list is refreshed
+  const chatInput = S.tab === 'chat' ? panel.querySelector('#chat-input') : null;
+  if (chatInput && document.activeElement === chatInput) {
+    const list = panel.querySelector('#chat-list');
+    if (list) { list.innerHTML = chatListHtml(snap); list.scrollTop = list.scrollHeight; }
+    markChatSeen(snap);
+    return;
+  }
   if (S.tab === 'players') panel.innerHTML = playersPanel(snap, g);
   else if (S.tab === 'props') panel.innerHTML = propsPanel(snap, g);
   else if (S.tab === 'trade') panel.innerHTML = tradePanel(snap, g);
   else if (S.tab === 'help') panel.innerHTML = helpPanel(snap, g);
-  else panel.innerHTML = logPanel(g);
+  else panel.innerHTML = chatPanel(snap);
 
   bindPanel(panel);
-  // the log is rendered newest-first, so the top of the panel is the newest line
-  if (S.tab === 'log') panel.scrollTop = 0;
+  if (S.tab === 'chat') {
+    const list = panel.querySelector('#chat-list');
+    if (list) list.scrollTop = list.scrollHeight;
+    markChatSeen(snap);
+  }
 }
 
 /* How to play, in the sheet: the base rules, then this room's own settings,
@@ -2305,7 +2418,7 @@ function helpPanel(snap, g) {
   const rows = [
     ['Starting cash', cur + (s.startingCash || 1500)],
     ['Double rent on a full set', on(s.doubleRentFullSet)],
-    ['Vacation cash pot', on(s.vacationCash)],
+    ['Om Zakaria cash pot', on(s.vacationCash)],
     ['Auction unsold property', on(s.auction)],
     ['No rent while in Prison', on(s.noRentInPrison)],
     ['Mortgage pays 50%', on(s.mortgageHalf)],
@@ -2324,7 +2437,7 @@ function helpPanel(snap, g) {
       '<li><b>Prison</b>: roll doubles, pay the fine, or use a Pardon card. Doubles still give another roll.</li>' +
       '<li><b>Trade</b> any time, even on someone else\'s turn — offers pop up as a banner you can answer whenever.</li>' +
       '<li><b>Building</b> houses and hotels (and selling them) is only on <b>your own turn</b>. <b>Mortgaging</b> is any time.</li>' +
-      '<li>Last player standing wins.</li>' +
+      '<li>Last player standing wins.' + (g && g.map && g.map.winCondition === 'all-properties' ? ' On World Wonders, owning <b>all seven wonders</b> wins immediately.' : '') + '</li>' +
     '</ul>' +
     '<h3>This room</h3>' +
     '<div class="help-rows">' + rows.map(r => '<div><span>' + esc(r[0]) + '</span><b>' + r[1] + '</b></div>').join('') + '</div>' +
@@ -2417,52 +2530,7 @@ function tradePanel(snap, g) {
     others.map(p => '<button class="face-pick" data-trade-with="' + p.id + '">' +
       faceHtml(p) + '<b>' + esc(p.name) + '</b><i>$' + p.money + '</i></button>').join('') +
     '</div></div>';
-  return html + tradeBoard(snap, g, termsHtml, nameOf);
-}
-
-/* The trade board: every trade at the table, not just yours. Current ones are
-   the offers still open between other players; Past ones are everything that
-   ended, with how it ended. Two pickers narrow it to what passed between two
-   particular players. */
-const TRADE_END = { accepted: 'Accepted', declined: 'Declined', countered: 'Countered', cancelled: 'Withdrawn', expired: 'Expired' };
-
-function tradeBoard(snap, g, termsHtml, nameOf) {
-  const f = S.tradeBoard || (S.tradeBoard = { view: 'current', a: '', b: '' });
-  const open = g.trades.slice();
-  const past = (g.tradeLog || []).slice().reverse();
-  const match = t => {
-    const ids = [t.fromId, t.toId];
-    if (f.a && ids.indexOf(f.a) === -1) return false;
-    if (f.b && ids.indexOf(f.b) === -1) return false;
-    return true;
-  };
-  const list = (f.view === 'past' ? past : open).filter(match);
-  const opt = (sel) => '<option value="">Anyone</option>' + g.order.map(id => {
-    const p = g.players.find(x => x.id === id);
-    return p ? '<option value="' + p.id + '"' + (sel === p.id ? ' selected' : '') + '>' + esc(p.name) + (p.id === snap.you ? ' (you)' : '') + '</option>' : '';
-  }).join('');
-  const ago = ts => {
-    const m = Math.max(0, Math.round((Date.now() - ts) / 60000));
-    return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago';
-  };
-  const eye = '<svg class="tb-eye" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
-  const pl = id => g.players.find(p => p.id === id);
-  const rows = list.length ? list.map(t => {
-    const a = pl(t.fromId), b = pl(t.toId);
-    const end = f.view === 'past'
-      ? '<span class="tb-status ' + t.status + '">' + (TRADE_END[t.status] || t.status) + '</span>'
-      : '<span class="tb-status pending">Open</span>';
-    return '<button class="tb-line" data-tb-open="' + t.id + '" data-tb-kind="' + (f.view === 'past' ? 'past' : 'open') + '">' +
-      (a ? faceHtml(a) : '') + '<b>' + esc(nameOf(t.fromId)) + '</b><i>\u2194</i>' +
-      (b ? faceHtml(b) : '') + '<b>' + esc(nameOf(t.toId)) + '</b>' + end +
-      '<span class="tb-when">' + ago(f.view === 'past' ? (t.doneAt || t.createdAt) : t.createdAt) + '</span>' + eye + '</button>';
-  }).join('') : '<div class="tempty">' + (f.view === 'past' ? 'No finished trades match.' : 'No open trades.') + '</div>';
-  return '<div class="trade-col tboard"><h4>Trades</h4>' +
-    '<div class="tb-seg"><button data-tb-view="current" class="' + (f.view === 'current' ? 'on' : '') + '">Current' + (open.length ? ' (' + open.length + ')' : '') + '</button>' +
-    '<button data-tb-view="past" class="' + (f.view === 'past' ? 'on' : '') + '">Past' + (past.length ? ' (' + past.length + ')' : '') + '</button></div>' +
-    '<div class="tb-pick"><label>Between <select data-tb-pick="a">' + opt(f.a) + '</select></label>' +
-    '<label>and <select data-tb-pick="b">' + opt(f.b) + '</select></label></div>' +
-    '<div class="tb-list">' + rows + '</div></div>';
+  return html;
 }
 
 function openHoldings(pid) {
@@ -2660,42 +2728,6 @@ function openTradeView(tradeId) {
   });
 }
 
-/* Look at any trade, open or finished, between any two players: both sides
-   laid out read-only. Your own open offer gets a Delete trade button. */
-function openTradeInfo(id, kind) {
-  const snap = S.snap, g = snap && snap.game;
-  if (!g) return;
-  const t = (kind === 'past' ? (g.tradeLog || []) : g.trades).find(x => x.id === id);
-  if (!t) return;
-  // an offer made to you is answered in the usual window
-  if (kind !== 'past' && t.toId === snap.you) { openTradeView(id); return; }
-  const from = g.players.find(p => p.id === t.fromId), to = g.players.find(p => p.id === t.toId);
-  if (!from || !to) return;
-  // a finished trade may name more cash than the player has now: show the trade, not today's wallet
-  const shown = (p, cash) => Object.assign({}, p, { money: Math.max(p.money, cash || 0) });
-  const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M7 8l-4 4 4 4M17 8l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  let foot = '';
-  if (kind === 'past') {
-    foot = '<div class="tv-end"><span class="tb-status ' + t.status + '">' + (TRADE_END[t.status] || t.status) + '</span></div>';
-  } else if (t.fromId === snap.you) {
-    foot = '<button class="btn delete-trade" data-tv-delete="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>Delete trade</button>';
-  }
-  const html =
-    '<button class="trade-x" data-close="1" aria-label="Close">&times;</button>' +
-    '<div class="trade-title">View trade</div>' +
-    '<div class="trade-grid">' +
-      tradeSide(g, 'give', shown(from, t.giveCash), t.giveProps.map(i => g.tiles[i]), t.giveCash || 0, [], t.giveCards || 0, 'view') +
-      '<div class="trade-mid">' + arrow + '</div>' +
-      tradeSide(g, 'want', shown(to, t.wantCash), t.wantProps.map(i => g.tiles[i]), t.wantCash || 0, [], t.wantCards || 0, 'view') +
-    '</div>' + foot;
-  openModal('trade', html);
-  const card = $('#modal-card');
-  card.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => closeModal(); });
-  card.querySelectorAll('[data-tv-delete]').forEach(b => {
-    b.onclick = () => { closeModal(); post('game', { action: 'tradeCancel', payload: { tradeId: t.id } }); };
-  });
-}
-
 function bindTradeModal() {
   const card = $('#modal-card');
 
@@ -2765,19 +2797,59 @@ function bindTradeModal() {
   });
 }
 
-function logPanel(g) {
-  if (!g.log.length) return '<div class="empty">Nothing has happened yet.</div>';
-  const newest = g.log[g.log.length - 1].id;
-  const fresh = S.lastPanelLogId !== undefined && newest !== S.lastPanelLogId;
-  S.lastPanelLogId = newest;
-  return g.log.slice().reverse().map((l, i) =>
-    '<div class="log-line ' + l.kind + (fresh && i === 0 ? ' fresh' : '') + '">' + esc(l.text) + '</div>'
+/* Room chat, Richup-style: the speech-bubble button. Messages live on
+   the room (server), so they survive lobby -> game and reconnects. The
+   centre board log is the only game log now. */
+function chatListHtml(snap) {
+  const msgs = snap.chat || [];
+  if (!msgs.length) return '<div class="empty">No messages yet. Say something.</div>';
+  return msgs.map(m =>
+    '<div class="chat-line' + (m.playerId === snap.you ? ' mine' : '') + '">' +
+    '<span class="chat-who" style="color:' + esc(m.color || '#a78bfa') + '">' + esc(m.name) + '</span>' +
+    '<span class="chat-text">' + esc(m.text) + '</span></div>'
   ).join('');
+}
+function chatPanel(snap) {
+  return '<div class="chat-wrap">' +
+    '<div class="chat-list" id="chat-list">' + chatListHtml(snap) + '</div>' +
+    '<div class="chat-row">' +
+    '<input id="chat-input" class="chat-input" maxlength="240" placeholder="Message the table…" ' +
+    'autocomplete="off" enterkeyhint="send" aria-label="Chat message">' +
+    '<button class="btn primary chat-send" id="chat-send">Send</button>' +
+    '</div></div>';
+}
+function markChatSeen(snap) {
+  const msgs = snap.chat || [];
+  S.chatSeen = msgs.length ? msgs[msgs.length - 1].id : 0;
+  const badge = $('#chat-badge');
+  if (badge) badge.classList.add('hidden');
+}
+function renderChatBadge(snap) {
+  const badge = $('#chat-badge');
+  if (!badge) return;
+  const msgs = snap.chat || [];
+  if (S.chatSeen === undefined) S.chatSeen = msgs.length ? msgs[msgs.length - 1].id : 0;
+  const unread = msgs.filter(m => m.id > S.chatSeen && m.playerId !== snap.you).length;
+  badge.textContent = String(unread);
+  badge.classList.toggle('hidden', unread === 0);
 }
 
 function bindPanel(panel) {
   const snap = S.snap;
   const g = snap.game;
+
+  const chatInput = panel.querySelector('#chat-input');
+  const chatSend = panel.querySelector('#chat-send');
+  if (chatInput && chatSend) {
+    const send = () => {
+      const text = chatInput.value.trim();
+      if (!text) return;
+      chatInput.value = '';
+      post('chat', { text });
+    };
+    chatSend.onclick = send;
+    chatInput.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+  }
 
   panel.querySelectorAll('[data-player]').forEach(el => {
     el.onclick = () => {
@@ -2793,16 +2865,6 @@ function bindPanel(panel) {
 
   panel.querySelectorAll('[data-trade-with]').forEach(el => {
     el.onclick = () => openTradeBuilder(el.dataset.tradeWith);
-  });
-
-  panel.querySelectorAll('[data-tb-open]').forEach(el => {
-    el.onclick = () => openTradeInfo(el.dataset.tbOpen, el.dataset.tbKind);
-  });
-  panel.querySelectorAll('[data-tb-view]').forEach(el => {
-    el.onclick = () => { S.tradeBoard.view = el.dataset.tbView; renderGame(); };
-  });
-  panel.querySelectorAll('[data-tb-pick]').forEach(el => {
-    el.onchange = () => { S.tradeBoard[el.dataset.tbPick] = el.value; renderGame(); };
   });
 
   panel.querySelectorAll('[data-pick]').forEach(el => {
@@ -3033,6 +3095,11 @@ function openTile(i) {
       '<div class="kv"><span>2 utilities</span><b>10x dice</b></div></div>';
   } else if (t.type === 'tax') {
     rows = '<div class="kv"><span>Pay</span><b>' + (t.percent ? t.percent + '% of your cash' : '$' + t.amount) + '</b></div>';
+  } else if (t.type === 'refund') {
+    rows = '<div class="kv"><span>Collect</span><b>$' + t.amount + '</b></div>';
+  } else if (t.type === 'vacation') {
+    rows = '<div class="kv"><span>Pot</span><b>$' + (g.pot || 0) + '</b></div>' +
+      '<div class="action-note">Land here and Om Zakaria pays out the pot.</div>';
   }
 
   let actions = '';
@@ -3200,7 +3267,7 @@ function openRules() {
   const settingsBlock = s ? (
     '<div class="rent-table">' +
     '<div class="kv"><span>x2 rent on a full country</span><b>' + on(s.doubleRentFullSet) + '</b></div>' +
-    '<div class="kv"><span>Vacation cash</span><b>' + on(s.vacationCash) + '</b></div>' +
+    '<div class="kv"><span>Om Zakaria cash</span><b>' + on(s.vacationCash) + '</b></div>' +
     '<div class="kv"><span>Auction on decline</span><b>' + on(s.auction) + '</b></div>' +
     '<div class="kv"><span>No rent while owner in prison</span><b>' + on(s.noRentInPrison) + '</b></div>' +
     '<div class="kv"><span>Mortgage allowed</span><b>' + on(s.mortgage) + '</b></div>' +
@@ -3215,7 +3282,7 @@ function openRules() {
     '<div class="modal-sub">' + esc(snap && snap.game ? snap.game.map.name + ' board' : '') + '</div></div>' +
     '<button class="modal-close" data-close="1">×</button></div>' +
     '<div style="font-size:13.5px;line-height:1.6;color:var(--muted)">' +
-    '<b style="color:#fff">Turns.</b> Roll two dice and move. Doubles roll again; three doubles in a row sends you to Prison. Passing Start pays $200. Landing exactly on Start pays $300, and a card that sends you to Start pays both: $500.<br><br>' +
+    '<b style="color:#fff">Turns.</b> Roll two dice and move. Doubles roll again; three doubles in a row sends you to Prison. Passing Start pays $' + ((snap.game && snap.game.map.goSalary) || 200) + '. Landing exactly on Start pays $' + ((snap.game && snap.game.map.goLanding) || 300) + ', and a card that sends you to Start pays both.<br><br>' +
     '<b style="color:#fff">Buying.</b> Land on an unowned city, airport or utility and buy it or pass. If auctions are on, passing sends it to the highest bidder.<br><br>' +
     '<b style="color:#fff">Rent.</b> Landing on someone else\'s space pays rent. Every country has its own prices and rent scale. Own every city in a country and the base rent doubles; houses and then a hotel raise it much more.<br><br>' +
     '<b style="color:#fff">Building.</b> You need the whole country before you can build, and building or selling buildings is only on your own turn. Even build keeps the set level.<br><br>' +
@@ -3224,6 +3291,9 @@ function openRules() {
     '<b style="color:#fff">Cards.</b> Treasure and Surprise run in a fixed order and loop back to the first card; they do not shuffle. The amounts come from a player-compiled list, not the real game, and a few cards may be missing.<br><br>' +
     '<b style="color:#fff">Placeholders.</b> City prices, rents, house costs, the tax squares, the prison fine and the bankruptcy rules are reconstructed placeholders, not the real game\'s numbers.<br><br>' +
     '<b style="color:#fff">Losing.</b> If you cannot pay, mortgage or sell to raise the cash, or give up. Last player standing wins.' +
+    (snap.game && snap.game.map.winCondition === 'all-properties'
+      ? ' <b style="color:#fff">World Wonders:</b> own all seven wonders and you win immediately, however the last one arrived. Each wonder builds on its own, no set needed.'
+      : '') +
     '</div>' + settingsBlock +
     '<button class="btn primary big sheet-close" data-close="1">Close</button>');
 }

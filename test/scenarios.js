@@ -368,10 +368,11 @@ console.log('\nMaps');
   ok('two or more boards load', list.length >= 2, list.map(m => m.id));
   for (const m of list) {
     const map = Maps.get(m.id);
-    ok('board ' + m.id + ' has 40 tiles and 8 groups', map.tiles.length === 40 && Object.keys(map.groups).length === 8, { tiles: map.tiles.length, groups: Object.keys(map.groups).length });
+    const expectTiles = m.id === 'world-wonders' ? 12 : 40;
+    ok('board ' + m.id + ' has ' + expectTiles + ' tiles', map.tiles.length === expectTiles, map.tiles.length);
     const kinds = {};
     map.tiles.forEach(t => { kinds[t.type] = (kinds[t.type] || 0) + 1; });
-    ok('board ' + m.id + ' has airports, utilities, taxes, cards', kinds.airport === 4 && kinds.utility === 2 && kinds.tax >= 2 && kinds.treasure === 3 && kinds.surprise === 3, kinds);
+    ok('board ' + m.id + ' has its corners', kinds.go === 1 && kinds.jail === 1 && kinds.vacation === 1 && kinds.gotojail === 1, kinds);
   }
 }
 
@@ -532,27 +533,19 @@ console.log('\nWhat the client needs to animate');
   ok('the next player can roll', A.applyAction(g, 'b', 'roll', {}).ok);
 }
 
-console.log('\nTrade history');
+console.log('\nTrades in the view (centre log is the only log)');
 {
-  // a third player can see what two others traded, and how each trade ended
   const g = mkGame();
   g.tiles[1].owner = 'a'; g.tiles[12].owner = 'b';
   g.turn = g.order.indexOf('a'); g.phase = 'roll';
   const o1 = A.applyAction(g, 'a', 'tradeOffer', { toId: 'b', giveProps: [1], wantProps: [12], giveCash: 0, wantCash: 0 });
   let v = A.viewState(g);
   ok('an open trade between a and b is in the view for everyone', v.trades.length === 1 && v.trades[0].fromId === 'a' && v.trades[0].toId === 'b', v.trades);
-  ok('nothing is in the history while it is open', v.tradeLog.length === 0, v.tradeLog);
+  ok('no past-trades log is shipped to the client', v.tradeLog === undefined, Object.keys(v));
   g.turn = g.order.indexOf('b'); g.phase = 'roll';
   A.applyAction(g, 'b', 'tradeRespond', { tradeId: o1.tradeId, action: 'decline' });
   v = A.viewState(g);
-  ok('a declined trade moves to the history with its status', v.tradeLog.length === 1 && v.tradeLog[0].status === 'declined' && v.trades.length === 0, v.tradeLog);
-  ok('the history says when it ended', typeof v.tradeLog[0].doneAt === 'number');
-  const o2 = A.applyAction(g, 'b', 'tradeOffer', { toId: 'a', giveProps: [12], wantProps: [1], giveCash: 50, wantCash: 0 });
-  g.turn = g.order.indexOf('a'); g.phase = 'roll';
-  A.applyAction(g, 'a', 'tradeRespond', { tradeId: o2.tradeId, action: 'accept' });
-  v = A.viewState(g);
-  const last = v.tradeLog[v.tradeLog.length - 1];
-  ok('an accepted trade is in the history too, newest last', v.tradeLog.length === 2 && last.status === 'accepted' && last.giveCash === 50, v.tradeLog.map(t => t.status));
+  ok('a declined trade leaves the open list', v.trades.length === 0, v.trades);
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

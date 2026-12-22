@@ -2,68 +2,63 @@
   "id": "world-wonders",
   "name": "World Wonders",
   "icon": "temple",
-  "tagline": "22 wonders · 8 regions",
-  "pricingNote": "Wonders on the original 60 to 400 price ladder — the Pyramids of Giza crown the board.",
+  "tagline": "12 squares · 7 wonders",
+  "pricingNote": "Quick game: $3,500 start buys any one wonder.",
   "currency": "$",
-  "goSalary": 200,
-  "jailFine": 50,
-  "startingCash": 1500,
+  "goSalary": 1000,
+  "goLanding": 1000,
+  "jailFine": 500,
+  "startingCash": 3500,
+  "winCondition": "all-properties",
   "groups": [
     {
-      "id": "ancient",
-      "name": "Ancient World",
-      "color": "#b7950b",
-      "flag": null,
-      "houseCost": 50
+      "id": "petra",
+      "name": "Jordan",
+      "color": "#c46a3a",
+      "flag": "jo",
+      "houseCost": 1000
     },
     {
-      "id": "asia",
-      "name": "Asia",
-      "color": "#d1442f",
-      "flag": null,
-      "houseCost": 50
+      "id": "machu",
+      "name": "Peru",
+      "color": "#b8434f",
+      "flag": "pe",
+      "houseCost": 1100
     },
     {
-      "id": "europe",
-      "name": "Europe",
-      "color": "#8e5bd0",
-      "flag": null,
-      "houseCost": 100
+      "id": "christ",
+      "name": "Brazil",
+      "color": "#2e8b57",
+      "flag": "br",
+      "houseCost": 1200
     },
     {
-      "id": "americas",
-      "name": "Americas",
+      "id": "chichen",
+      "name": "Mexico",
       "color": "#3f9e6a",
-      "flag": null,
-      "houseCost": 100
+      "flag": "mx",
+      "houseCost": 1300
     },
     {
-      "id": "modern",
-      "name": "Modern Marvels",
-      "color": "#2f5fd0",
-      "flag": null,
-      "houseCost": 150
+      "id": "taj",
+      "name": "India",
+      "color": "#d98a2b",
+      "flag": "in",
+      "houseCost": 1400
     },
     {
-      "id": "europe-icons",
-      "name": "European Icons",
-      "color": "#b0479c",
-      "flag": null,
-      "houseCost": 150
+      "id": "colosseum",
+      "name": "Italy",
+      "color": "#8e5bd0",
+      "flag": "it",
+      "houseCost": 1500
     },
     {
-      "id": "us-icons",
-      "name": "American Icons",
-      "color": "#5c6bc0",
-      "flag": "us",
-      "houseCost": 200
-    },
-    {
-      "id": "egypt-petra",
-      "name": "Egypt & Petra",
-      "color": "#d9a441",
-      "flag": "eg",
-      "houseCost": 200
+      "id": "greatwall",
+      "name": "China",
+      "color": "#d1442f",
+      "flag": "cn",
+      "houseCost": 1600
     }
   ],
   "tiles": [
@@ -72,91 +67,21 @@
       "name": "Start"
     },
     {
-      "type": "property",
-      "name": "Stonehenge",
-      "group": "ancient",
-      "price": 60,
-      "rents": [
-        2,
-        10,
-        30,
-        90,
-        150,
-        240
-      ]
-    },
-    {
-      "type": "treasure",
-      "name": "Treasure"
-    },
-    {
-      "type": "property",
-      "name": "Acropolis",
-      "group": "ancient",
-      "price": 80,
-      "rents": [
-        5,
-        25,
-        70,
-        220,
-        355,
-        495
-      ]
-    },
-    {
-      "type": "tax",
-      "name": "Earnings Tax",
-      "percent": 10
-    },
-    {
-      "type": "airport",
-      "name": "ATH Airport",
-      "price": 200
-    },
-    {
-      "type": "property",
-      "name": "Angkor Wat",
-      "group": "asia",
-      "price": 100,
-      "rents": [
-        6,
-        30,
-        85,
-        255,
-        380,
-        530
-      ]
-    },
-    {
-      "type": "property",
-      "name": "Mount Fuji",
-      "group": "asia",
-      "price": 110,
-      "rents": [
-        6,
-        30,
-        90,
-        270,
-        390,
-        550
-      ]
-    },
-    {
       "type": "surprise",
       "name": "Surprise"
     },
     {
       "type": "property",
-      "name": "Taj Mahal",
-      "group": "asia",
-      "price": 120,
+      "name": "Petra",
+      "group": "petra",
+      "price": 2000,
       "rents": [
-        8,
-        40,
-        110,
         300,
-        460,
-        610
+        1500,
+        4000,
+        11000,
+        18000,
+        28000
       ]
     },
     {
@@ -165,202 +90,62 @@
     },
     {
       "type": "property",
-      "name": "Colosseum",
-      "group": "europe",
-      "price": 130,
-      "rents": [
-        10,
-        50,
-        140,
-        440,
-        600,
-        740
-      ]
-    },
-    {
-      "type": "utility",
-      "name": "Power Company",
-      "price": 150
-    },
-    {
-      "type": "property",
-      "name": "Sagrada Família",
-      "group": "europe",
-      "price": 140,
-      "rents": [
-        10,
-        50,
-        160,
-        460,
-        630,
-        760
-      ]
-    },
-    {
-      "type": "property",
-      "name": "Neuschwanstein",
-      "group": "europe",
-      "price": 160,
-      "rents": [
-        12,
-        60,
-        180,
-        500,
-        700,
-        900
-      ]
-    },
-    {
-      "type": "airport",
-      "name": "FCO Airport",
-      "price": 200
-    },
-    {
-      "type": "property",
-      "name": "Chichén Itzá",
-      "group": "americas",
-      "price": 180,
-      "rents": [
-        14,
-        70,
-        190,
-        540,
-        760,
-        950
-      ]
-    },
-    {
-      "type": "treasure",
-      "name": "Treasure"
-    },
-    {
-      "type": "property",
       "name": "Machu Picchu",
-      "group": "americas",
-      "price": 190,
+      "group": "machu",
+      "price": 2200,
       "rents": [
-        15,
-        70,
-        210,
-        560,
-        760,
-        960
+        330,
+        1650,
+        4400,
+        12100,
+        19800,
+        30800
       ]
     },
     {
       "type": "property",
       "name": "Christ the Redeemer",
-      "group": "americas",
-      "price": 200,
+      "group": "christ",
+      "price": 2400,
       "rents": [
-        15,
-        80,
-        220,
-        600,
-        780,
-        1000
+        360,
+        1800,
+        4800,
+        13200,
+        21600,
+        33600
       ]
     },
     {
       "type": "vacation",
-      "name": "Vacation"
+      "name": "Om Zakaria"
     },
     {
       "type": "property",
-      "name": "Great Wall of China",
-      "group": "modern",
-      "price": 210,
+      "name": "Chichen Itza",
+      "group": "chichen",
+      "price": 2600,
       "rents": [
-        18,
-        90,
-        240,
-        680,
-        850,
-        1000
-      ]
-    },
-    {
-      "type": "surprise",
-      "name": "Surprise"
-    },
-    {
-      "type": "property",
-      "name": "Sydney Opera House",
-      "group": "modern",
-      "price": 220,
-      "rents": [
-        20,
-        90,
-        260,
-        710,
-        900,
-        1100
+        390,
+        1950,
+        5200,
+        14300,
+        23400,
+        36400
       ]
     },
     {
       "type": "property",
-      "name": "Burj Khalifa",
-      "group": "modern",
-      "price": 240,
+      "name": "Taj Mahal",
+      "group": "taj",
+      "price": 2800,
       "rents": [
-        20,
-        100,
-        290,
-        740,
-        920,
-        1100
-      ]
-    },
-    {
-      "type": "airport",
-      "name": "JFK Airport",
-      "price": 200
-    },
-    {
-      "type": "property",
-      "name": "Hagia Sophia",
-      "group": "europe-icons",
-      "price": 260,
-      "rents": [
-        20,
-        100,
-        320,
-        800,
-        950,
-        1100
-      ]
-    },
-    {
-      "type": "utility",
-      "name": "Water Company",
-      "price": 150
-    },
-    {
-      "type": "property",
-      "name": "Big Ben",
-      "group": "europe-icons",
-      "price": 270,
-      "rents": [
-        20,
-        120,
-        350,
-        825,
-        1000,
-        1150
-      ]
-    },
-    {
-      "type": "property",
-      "name": "Eiffel Tower",
-      "group": "europe-icons",
-      "price": 280,
-      "rents": [
-        25,
-        120,
-        350,
-        850,
-        1000,
-        1200
+        420,
+        2100,
+        5600,
+        15400,
+        25200,
+        39200
       ]
     },
     {
@@ -369,91 +154,197 @@
     },
     {
       "type": "property",
-      "name": "Golden Gate",
-      "group": "us-icons",
-      "price": 300,
+      "name": "Colosseum",
+      "group": "colosseum",
+      "price": 3000,
       "rents": [
-        26,
-        140,
-        400,
-        950,
-        1150,
-        1300
+        450,
+        2250,
+        6000,
+        16500,
+        27000,
+        42000
       ]
     },
     {
       "type": "property",
-      "name": "Statue of Liberty",
-      "group": "us-icons",
-      "price": 320,
+      "name": "Great Wall of China",
+      "group": "greatwall",
+      "price": 3200,
       "rents": [
-        30,
-        140,
-        440,
-        1000,
-        1200,
-        1400
-      ]
-    },
-    {
-      "type": "treasure",
-      "name": "Treasure"
-    },
-    {
-      "type": "property",
-      "name": "Petra",
-      "group": "egypt-petra",
-      "price": 340,
-      "rents": [
-        32,
-        160,
-        495,
-        1075,
-        1275,
-        1460
-      ]
-    },
-    {
-      "type": "airport",
-      "name": "CAI Airport",
-      "price": 200
-    },
-    {
-      "type": "surprise",
-      "name": "Surprise"
-    },
-    {
-      "type": "property",
-      "name": "Sphinx",
-      "group": "egypt-petra",
-      "price": 370,
-      "rents": [
-        39,
-        185,
-        560,
-        1210,
-        1440,
-        1645
-      ]
-    },
-    {
-      "type": "tax",
-      "name": "Premium Tax",
-      "amount": 75
-    },
-    {
-      "type": "property",
-      "name": "Pyramids of Giza",
-      "group": "egypt-petra",
-      "price": 400,
-      "rents": [
-        50,
-        200,
-        600,
-        1400,
-        1700,
-        2000
+        480,
+        2400,
+        6400,
+        17600,
+        28800,
+        44800
       ]
     }
-  ]
+  ],
+  "cards": {
+    "treasure": [
+      {
+        "text": "You found a wallet. Collect $500.",
+        "effect": {
+          "kind": "collect",
+          "amount": 500
+        }
+      },
+      {
+        "text": "Tax refund. Collect $250.",
+        "effect": {
+          "kind": "collect",
+          "amount": 250
+        }
+      },
+      {
+        "text": "Gift cards. Collect $250.",
+        "effect": {
+          "kind": "collect",
+          "amount": 250
+        }
+      },
+      {
+        "text": "A gift from your sibling. Collect $250.",
+        "effect": {
+          "kind": "collect",
+          "amount": 250
+        }
+      },
+      {
+        "text": "Your stocks did well. Collect $125.",
+        "effect": {
+          "kind": "collect",
+          "amount": 125
+        }
+      },
+      {
+        "text": "Business profit. Collect $60.",
+        "effect": {
+          "kind": "collect",
+          "amount": 60
+        }
+      },
+      {
+        "text": "Happy holidays. Collect $50.",
+        "effect": {
+          "kind": "collect",
+          "amount": 50
+        }
+      },
+      {
+        "text": "Third prize in a lottery. Collect $40.",
+        "effect": {
+          "kind": "collect",
+          "amount": 40
+        }
+      },
+      {
+        "text": "You host a party. Collect $125 from every player.",
+        "effect": {
+          "kind": "each",
+          "amount": 125
+        }
+      },
+      {
+        "text": "It is your birthday. Collect $25 from every player.",
+        "effect": {
+          "kind": "each",
+          "amount": 25
+        }
+      },
+      {
+        "text": "Car rental insurance. Pay $150.",
+        "effect": {
+          "kind": "pay",
+          "amount": 150
+        }
+      },
+      {
+        "text": "Phone repair. Pay $125.",
+        "effect": {
+          "kind": "pay",
+          "amount": 125
+        }
+      },
+      {
+        "text": "You ran out of gas. Pay $125.",
+        "effect": {
+          "kind": "pay",
+          "amount": 125
+        }
+      },
+      {
+        "text": "Property renovations: pay $75 per house and $300 per hotel.",
+        "effect": {
+          "kind": "repairs",
+          "perHouse": 75,
+          "perHotel": 300
+        }
+      },
+      {
+        "text": "Advance to Start. Collect $2000.",
+        "effect": {
+          "kind": "move",
+          "tile": 0
+        }
+      },
+      {
+        "text": "Go to Prison.",
+        "effect": {
+          "kind": "jail"
+        }
+      },
+      {
+        "text": "Pardon. Keep this card to leave Prison free.",
+        "effect": {
+          "kind": "jailCard"
+        }
+      }
+    ],
+    "surprise": [
+      {
+        "text": "Advance to Start. Collect $2000.",
+        "effect": {
+          "kind": "move",
+          "tile": 0
+        }
+      },
+      {
+        "text": "Advance to the next wonder.",
+        "effect": {
+          "kind": "nearest",
+          "type": "property"
+        }
+      },
+      {
+        "text": "Go back three steps.",
+        "effect": {
+          "kind": "back",
+          "steps": 3
+        }
+      },
+      {
+        "text": "Stock dividend. Collect $150.",
+        "effect": {
+          "kind": "collect",
+          "amount": 150
+        }
+      },
+      {
+        "text": "Tax. Pay $50.",
+        "effect": {
+          "kind": "pay",
+          "amount": 50
+        }
+      },
+      {
+        "text": "Advance to the next wonder.",
+        "effect": {
+          "kind": "nearest",
+          "type": "property"
+        }
+      }
+    ]
+  }
 }

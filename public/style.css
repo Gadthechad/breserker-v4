@@ -1829,7 +1829,7 @@ input:focus { border-color: var(--accent); }
 .center-log .feed-face { display: none; }
 
 /* ---------- leave asks first ---------- */
-.head-icons.confirming #btn-leave-game {
+.head-icons.confirming #btn-menu {
   background: #ff4d5e; color: #fff;
   box-shadow: 0 0 0 2px rgba(255,77,94,.35);
   animation: leavePulse .9s ease-in-out infinite;
@@ -2787,7 +2787,7 @@ input, select { font-size: 16px; } /* stops iOS focus zoom */
   background: transparent; color: rgba(255,255,255,.62);
 }
 .hicon svg, .mark-mute svg { width: 19px; height: 19px; }
-.head-icons.confirming #btn-leave-game { color: #ff9aa6; background: rgba(255,107,122,.14); }
+.head-icons.confirming #btn-menu { color: #ff9aa6; background: rgba(255,107,122,.14); }
 
 /* ---------- calm tiles ---------- */
 .board { gap: 2px; background: #0d0b1a; }
@@ -4166,8 +4166,8 @@ button.sheet-handle:focus-visible { outline: 2px solid var(--accent-2, #a78bfa);
 /* =====================================================================
    v7.6: voluntary bankruptcy + Richup auction panel.
    ===================================================================== */
-.menu-leave-row { display: flex; gap: 8px; }
-.menu-leave-row .btn { flex: 1 1 0; }
+.give-minute { flex: 0 0 auto; }
+.out-label { font-size: 9px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: #ff9aa6; }
 .bankrupt-confirm-text { font-size: 15px; color: #e8e2ff; }
 .center-log .feed-line.bad.voluntary .feed-text { color: #ffb3ba; font-weight: 800; }
 
@@ -4283,3 +4283,7 @@ button.sheet-handle:focus-visible { outline: 2px solid var(--accent-2, #a78bfa);
 .auction-rent-summary:active { background: rgba(167,139,250,.16); }
 .auction-rent-chevron { color: var(--muted, #a79fc4); font-size: 16px; }
 .bankrupt-block-note { margin-top: 8px; }
+
+/* v7.7: give-a-minute sits beside the idle timer pill in the dead space */
+.sheet-gap { gap: 8px; }
+.give-minute { border-radius: 999px; font-weight: 800; }

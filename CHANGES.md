@@ -1,3 +1,30 @@
+# Build 7.7: no Leave, spectating bankruptcy, away timer
+
+- Leave is removed entirely: no menu action, no server handler, a seat
+  never turns into a bot and nobody is labelled "(left)". Bots only join
+  as lobby creation/fill. Bankrupt is the only exit, with the same
+  guards, confirmation and cleanup as v7.6.
+- Bankrupt players stay spectating: board, log, sheet and public trades
+  stay visible (view-only), shown Out with $0 and no properties, no
+  turn, controls, auction seat or trade involvement, and they never
+  block the turn, auction, trades or the win.
+- Menu is Copy invite link, Rules/board/settings, and Bankrupt only.
+- Turn timer auto-play is unchanged. A timed-out turn counts once
+  however many deadlines it burns; the third consecutive timed-out turn
+  bankrupts the player ("X was bankrupted for being away") with the
+  same cleanup and spectating. Any successful action resets the count,
+  and the count survives disconnect/rejoin in the same room. Bots never
+  strike.
+- "Give 1 minute": other solvent players can grant +60s once per absence
+  total, only when the player on the clock has been idle at least half
+  the preset AND the timer is in its final stretch, max(10s, preset/4)
+  (30->10, 60->15, 120->30), so it never shows at the end of an ordinary
+  turn being played. Timer off means no grant. It disappears for
+  everyone once used until the absent player acts. Granting does not
+  reset anyone's strikes - not the absent player's, and not the giver's
+  either, so a player on two strikes cannot wipe his record by granting
+  someone else a minute.
+
 # Build 7.6: voluntary bankruptcy, Richup auction panel
 
 From Hatem live testing (2026-12-23, Jeremy spec), amended after the

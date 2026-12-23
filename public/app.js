@@ -146,15 +146,17 @@ function boot() {
   const markRoom = $('#mark-room');
   if (markRoom) markRoom.addEventListener('click', copyInvite);
   $('#btn-start').addEventListener('click', () => post('start'));
-  $('#lobby-leave').addEventListener('click', leaveRoom);
   $('#btn-side').addEventListener('click', () => { S.tab = 'trade'; renderGame(); toggleSideSheet(true); });
   $('#btn-chat').addEventListener('click', () => { S.tab = 'chat'; renderGame(); toggleSideSheet(true); });
   const chatTop = $('#btn-chat-top');
   if (chatTop) chatTop.addEventListener('click', () => { S.tab = 'chat'; renderGame(); toggleSideSheet(true); });
-  // The door opens the menu (Leave and Bankrupt live inside it); it does
-  // not leave directly, or Bankrupt would be unreachable (Jeremy review).
-  const leaveBtn = $('#btn-leave-game');
-  if (leaveBtn) leaveBtn.addEventListener('click', openMenu);
+  const menuBtn = $('#btn-menu');
+  if (menuBtn) menuBtn.addEventListener('click', openMenu);
+  const giveMinuteBtn = $('#btn-give-minute');
+  if (giveMinuteBtn) giveMinuteBtn.addEventListener('click', () => {
+    giveMinuteBtn.disabled = true;
+    post('game', { action: 'giveMinute' }).then(() => { giveMinuteBtn.disabled = false; });
+  });
   const helpBtn = $('#btn-help');
   if (helpBtn) helpBtn.addEventListener('click', () => { S.tab = 'help'; renderGame(); toggleSideSheet(true); });
   $('#side-sheet').addEventListener('click', e => { if (e.target.id === 'side-sheet') toggleSideSheet(false); });
@@ -1259,6 +1261,13 @@ function confetti() {
 /* Incoming trade: a slide-in banner above the action sheet, never a modal
    hijack. Tap it (or the Trade button badge) to open the offer. */
 function renderTradeBanner() {
+  const meBanner = S.snap && S.snap.game &&
+    S.snap.game.players.find(p => p.id === S.snap.you);
+  if (meBanner && meBanner.bankrupt) {
+    const b = $('#trade-banner');
+    if (b) b.classList.remove('show');
+    return;
+  }
   const banner = $('#trade-banner');
   if (!banner || !S.snap || !S.snap.game) return;
   const g = S.snap.game;
@@ -1346,6 +1355,26 @@ function tickClock() {
       pill.setAttribute('aria-label',
         (who ? who.name + ' has ' : '') + left + ' seconds left this turn');
     }
+  }
+  // Give 1 minute: other solvent players only, once per absence, and only
+  // when the player on the clock has actually gone quiet - idle at least
+  // half the preset AND inside the final stretch (max(10s, preset/4)) -
+  // so it never shows at the end of an ordinary turn being played. The
+  // server re-checks all of it.
+  const giveBtn = $('#btn-give-minute');
+  if (giveBtn) {
+    const grant = g.minuteGrant;
+    const me = g.players.find(p => p.id === S.snap.you);
+    const absent = grant && g.players.find(p => p.id === grant.playerId);
+    const leftMs = g.deadline ? g.deadline - Date.now() : 0;
+    const idleSince = Math.max(g.deadlineSetAt || 0, g.lastTurnActionAt || 0);
+    const idleMs = idleSince ? Date.now() - idleSince : 0;
+    const show = !!(grant && !grant.used && absent && me && !me.bankrupt &&
+      me.id !== absent.id && g.phase !== 'over' &&
+      idleMs >= grant.idleSeconds * 1000 &&
+      leftMs > 0 && leftMs <= grant.windowSeconds * 1000);
+    giveBtn.classList.toggle('hidden', !show);
+    if (show) giveBtn.textContent = 'Give ' + absent.name + ' 1 minute';
   }
   const auctionClock = $('#auction-clock');
   if (auctionClock && g.auction) {
@@ -1741,23 +1770,30 @@ function faceHtml(p, cls) {
   return '<div class="' + (cls || 'face') + ' char-face" style="--pc:' + p.color + '">' + charSvg(p, { badge: false }) + '</div>';
 }
 
+// Solvent players in turn order first, bankrupt spectators after them:
+// out of the game is shown, never silently dropped from the table.
+function displayPlayers(g) {
+  const inOrder = g.order.map(id => g.players.find(p => p.id === id)).filter(Boolean);
+  const out = g.players.filter(p => g.order.indexOf(p.id) === -1);
+  return inOrder.concat(out);
+}
+
 function renderPlayersBar() {
   const snap = S.snap;
   const g = snap.game;
   const bar = $('#players-bar');
   if (!bar || !g) return;
-  bar.classList.toggle('many', g.order.length > 4);
+  bar.classList.toggle('many', g.players.length > 4);
   // a six-seat cash row takes two rows on a narrow phone, so the board gives
   // up that height rather than letting the header slide off the top
   const scr = $('#screen-game');
-  if (scr) scr.classList.toggle('many', g.order.length > 4);
-  bar.innerHTML = g.order.map(id => {
-    const p = g.players.find(x => x.id === id);
-    if (!p) return '';
+  if (scr) scr.classList.toggle('many', g.players.length > 4);
+  bar.innerHTML = displayPlayers(g).map(p => {
     const turn = g.turnPlayerId === p.id && g.phase !== 'over';
     return '<div class="pbar-item' + (turn ? ' turn' : '') + (turn && S.turnJustChanged ? ' just-turn' : '') + (p.bankrupt ? ' out' : '') + (p.money < 0 ? ' in-debt' : '') + '" data-player="' + p.id + '" style="--pc:' + p.color + '">' +
       faceHtml(p) +
       '<span class="who">' + esc(p.name) + '</span>' +
+      (p.bankrupt ? '<span class="out-label">Out</span>' : '') +
       '<span class="cash' + (p.money < 0 ? ' neg' : '') + '" data-money="' + p.id + '">$' + p.money + '</span></div>';
   }).join('');
   animateMoneyBar(g);
@@ -1766,8 +1802,8 @@ function renderPlayersBar() {
 /* The cash figure ticks up or down instead of jumping, the way the real
    game counts it out. The old value survives re-renders in S.moneyShown. */
 function animateMoneyBar(g) {
-  g.order.forEach(id => {
-    const p = g.players.find(x => x.id === id);
+  g.players.forEach(p => {
+    const id = p.id;
     const el = document.querySelector('[data-money="' + id + '"]');
     if (!p || !el) return;
     const from = S.moneyShown[id];
@@ -2332,7 +2368,11 @@ function renderActions() {
   }
 
   if (me.bankrupt && g.phase !== 'over') {
-    parts.push('<div class="action-note playing"><span>You went bankrupt. You are out of the game.</span></div>');
+    parts.push('<div class="action-note playing"><span>You went bankrupt. You are spectating.</span></div>');
+    if (g.auction) {
+      const at = g.tiles[g.auction.tileIdx];
+      parts.push('<button class="btn grow" data-act="openAuction">Watch auction: ' + esc(at.name) + ' · $' + g.auction.high + '</button>');
+    }
   } else if (g.phase === 'over') {
     const isHost = snap.you === snap.hostId;
     parts.push('<button class="btn primary grow" data-act="' + (isHost ? 'restart' : 'none') + '">' + (isHost ? 'Back to lobby' : 'Game over') + '</button>');
@@ -2459,7 +2499,12 @@ function renderGame() {
       ? g.players.find(p => p.id === S.trade.toId) : null;
     const viewedGone = S.modalTradeId &&
       !g.trades.some(t => t.id === S.modalTradeId);
-    if ((meNow && meNow.bankrupt) || (partner && partner.bankrupt) || viewedGone) {
+    const viewed = S.modalTradeId
+      ? g.trades.find(t => t.id === S.modalTradeId) : null;
+    const spectatingView = !!(viewed && meNow && meNow.bankrupt &&
+      viewed.fromId !== snap.you && viewed.toId !== snap.you);
+    if (!spectatingView &&
+        ((meNow && meNow.bankrupt) || (partner && partner.bankrupt) || viewedGone)) {
       closeModal();
     }
   }
@@ -2560,6 +2605,8 @@ function helpPanel(snap, g) {
       '<li><b>Om Zakaria</b>: land there to collect the pot, and you skip your next turn.</li>' +
       '<li><b>Trade</b> any time, even on someone else\'s turn — offers pop up as a banner you can answer whenever.</li>' +
       '<li><b>Building</b> houses and hotels (and selling them) is only on <b>your own turn</b>. <b>Mortgaging</b> is any time.</li>' +
+      '<li><b>Bankrupt</b> is the only way out: your properties go back to the board and you stay spectating. There is no Leave.</li>' +
+      '<li><b>Away timer:</b> three timed-out turns in a row bankrupts you for being away. Any action resets the count. In the final stretch, another player can <b>Give 1 minute</b>, once per absence.</li>' +
       '<li>Last player standing wins.' + (g && g.map && g.map.winCondition === 'all-properties' ? ' On World Wonders, owning <b>all seven wonders</b> wins immediately.' : '') + '</li>' +
     '</ul>' +
     '<h3>This room</h3>' +
@@ -2569,12 +2616,10 @@ function helpPanel(snap, g) {
 }
 
 function playersPanel(snap, g) {
-  const rows = g.order.map(id => {
-    const p = g.players.find(x => x.id === id);
-    if (!p) return '';
+  const rows = displayPlayers(g).map(p => {
     const tags = [];
     if (p.jail) tags.push('in prison');
-    if (p.bankrupt) tags.push('bankrupt');
+    if (p.bankrupt) tags.push('bankrupt, spectating');
     if (p.cards > 0) tags.push(p.cards + ' prison card');
     return '<div class="pcard' + (g.turnPlayerId === p.id && g.phase !== 'over' ? ' turn' : '') + (p.bankrupt ? ' out' : '') + '" data-player="' + p.id + '">' +
       avatarHtml(p) +
@@ -2582,7 +2627,10 @@ function playersPanel(snap, g) {
       '<div class="sub">' + plural(p.props.length, 'property', 'properties') + (tags.length ? ' · ' + tags.join(', ') : '') + '</div></div>' +
       '<div class="cash' + (p.money < 0 ? ' neg' : '') + '">$' + p.money + '</div></div>';
   }).join('');
-  return rows + '<div class="empty" style="padding:8px">Tap a player to start a trade with them.</div>';
+  const me = g.players.find(p => p.id === snap.you);
+  return rows + '<div class="empty" style="padding:8px">' +
+    (me && me.bankrupt ? 'You are spectating. Tap a player to see their holdings.'
+      : 'Tap a player to start a trade with them.') + '</div>';
 }
 
 function propsPanel(snap, g) {
@@ -2658,6 +2706,10 @@ function tradePanel(snap, g) {
       '<button class="btn small" data-trade-view="' + t.id + '">View</button></div></div>';
   });
 
+  const me = g.players.find(p => p.id === snap.you);
+  if (me && me.bankrupt) {
+    return html + '<div class="empty">You are spectating. Open trades are view-only.</div>';
+  }
   const others = g.players.filter(p => p.id !== snap.you && !p.bankrupt);
   if (!others.length) return html + '<div class="empty">Nobody to trade with yet.</div>';
 
@@ -2705,13 +2757,21 @@ function openHoldings(pid) {
         list.map(t => tileChip(g, t)).join('') + '</div></div>';
     });
   }
-  if (pid !== snap.you && !p.bankrupt) {
+  const meHold = g.players.find(x => x.id === snap.you);
+  if (pid !== snap.you && !p.bankrupt && !(meHold && meHold.bankrupt)) {
     html += '<div class="modal-actions"><button class="btn primary grow" data-trade-with="' + pid + '">Trade with ' + esc(p.name) + '</button></div>';
   }
   openModal('holdings', html);
 }
 
 function openTradeBuilder(partnerId, prefill) {
+  const g0 = S.snap && S.snap.game;
+  const me0 = g0 && g0.players.find(p => p.id === S.snap.you);
+  const partner0 = g0 && g0.players.find(p => p.id === partnerId);
+  if ((me0 && me0.bankrupt) || (partner0 && partner0.bankrupt)) {
+    if (partner0) openHoldings(partnerId);
+    return;
+  }
   const base = { toId: partnerId, giveProps: [], wantProps: [], giveCash: 0, wantCash: 0, giveCards: 0, wantCards: 0, counterOf: null };
   S.trade = Object.assign(base, prefill || {});
   renderTradeModal();
@@ -2999,6 +3059,9 @@ function bindPanel(panel) {
     el.onclick = () => {
       const id = el.dataset.player;
       if (id === snap.you) return;
+      const me = g.players.find(p => p.id === snap.you);
+      const target = g.players.find(p => p.id === id);
+      if ((me && me.bankrupt) || (target && target.bankrupt)) { openHoldings(id); return; }
       openTradeBuilder(id);
     };
   });
@@ -3186,8 +3249,6 @@ function bindModal(kind) {
     if (copy) copy.onclick = copyInvite;
     const rules = card.querySelector('[data-rules]');
     if (rules) rules.onclick = openRules;
-    const leave = card.querySelector('[data-leave]');
-    if (leave) leave.onclick = leaveRoom;
     const bankruptBtn = card.querySelector('[data-bankrupt]');
     if (bankruptBtn) bankruptBtn.onclick = openBankruptConfirm;
   }
@@ -3208,12 +3269,12 @@ function openBankruptConfirm() {
   if (me && me.voluntaryBankruptBlock) { toast(me.voluntaryBankruptBlock, true); return; }
   openModal('bankrupt-confirm',
     '<div class="modal-head"><div style="flex:1">' +
-    '<div class="modal-title">Bankrupt and leave?</div>' +
-    '<div class="modal-sub bankrupt-confirm-text">Every property you own goes back to the board and you can\'t rejoin.</div></div>' +
+     '<div class="modal-title">Go bankrupt?</div>' +
+    '<div class="modal-sub bankrupt-confirm-text">Every property you own goes back to the board. You stay and watch, but you can\'t rejoin the game.</div></div>' +
     '<button class="modal-close" data-close="1" aria-label="Close">×</button></div>' +
     '<div class="modal-actions">' +
     '<button class="btn" data-close="1">Cancel</button>' +
-    '<button class="btn bad" data-bankrupt-confirm="1">Bankrupt and leave</button>' +
+     '<button class="btn bad" data-bankrupt-confirm="1">Bankrupt</button>' +
     '</div>');
 }
 
@@ -3393,7 +3454,7 @@ function renderAuctionModal() {
 
   let controls = '';
   if (me.bankrupt) {
-    controls = '<div class="empty">You are out of the game.</div>';
+    controls = '<div class="empty">You are spectating this auction.</div>';
   } else if (passed) {
     controls = '<div class="empty">You passed on this one.</div>';
   } else {
@@ -3582,10 +3643,8 @@ function openMenu() {
     '<button class="modal-close" data-close="1">×</button></div>' +
     '<button class="btn" data-copy="1">Copy invite link</button>' +
     '<button class="btn" data-rules="1">Rules, board and current settings</button>' +
-    '<div class="menu-leave-row">' +
     (snap.game && snap.game.phase !== 'over' && me && !me.bankrupt
       ? '<button class="btn bad" data-bankrupt="1"' + (bankruptBlock ? ' disabled' : '') + '>Bankrupt</button>' : '') +
-    '<button class="btn bad" data-leave="1">Leave the game</button></div>' +
     (bankruptBlock ? '<div class="action-note bankrupt-block-note">' + esc(bankruptBlock) + '</div>' : ''));
 }
 
@@ -3619,7 +3678,7 @@ function openRules() {
     '<b style="color:#fff">Trading.</b> Any time, even on someone else\'s turn. Trade tab: pick a player, choose properties and cash on both sides, send the offer. They can accept, decline or counter. The swap happens all at once.<br><br>' +
     '<b style="color:#fff">Cards.</b> Treasure and Surprise run in a fixed order and loop back to the first card; they do not shuffle. The amounts come from a player-compiled list, not the real game, and a few cards may be missing.<br><br>' +
     '<b style="color:#fff">Placeholders.</b> City prices, rents, house costs, the tax squares, the prison fine and the bankruptcy rules are reconstructed placeholders, not the real game\'s numbers.<br><br>' +
-    '<b style="color:#fff">Losing.</b> If you cannot pay, mortgage or sell to raise the cash, or give up. Last player standing wins.' +
+    '<b style="color:#fff">Losing.</b> If you cannot pay, mortgage or sell to raise the cash, or go bankrupt from the menu. Bankrupt players stay spectating; there is no Leave. Three timed-out turns in a row bankrupts a player for being away, and another player can Give 1 minute in the final stretch, once per absence. Last player standing wins.' +
     (snap.game && snap.game.map.winCondition === 'all-properties'
       ? ' <b style="color:#fff">World Wonders:</b> own all seven wonders and you win immediately, however the last one arrived. Each wonder builds on its own, no set needed.'
       : '') +
@@ -3643,25 +3702,6 @@ function copyInvite() {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(link).then(() => toast('Invite link copied.'), fallback);
   } else fallback();
-}
-
-function leaveRoom() {
-  if (!confirm('Leave the game?')) return;
-  post('leave').then(() => {
-    closeNetwork();
-    clearSession();
-    closeModal();
-    S.snap = null;
-    S.tileEls = [];
-    S.tokenEls = {};
-    S.trade = { toId: null, giveProps: [], wantProps: [], giveCash: 0, wantCash: 0, counterOf: null };
-    const layer = $('#token-layer');
-    if (layer) layer.innerHTML = '';
-    paintHome();
-    setScreen('home');
-    paintHomeSwatches();
-    paintCharPickers();
-  });
 }
 
 $('#modal').addEventListener('click', e => {

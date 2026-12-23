@@ -1,6 +1,7 @@
 'use strict';
 // v7.6 (Jeremy spec relayed from Hatem live testing, 2026-12-23):
-// 1. Voluntary bankruptcy: Bankrupt next to Leave, confirmation modal, one
+// 1. Voluntary bankruptcy: Bankrupt in the menu (Leave removed in v7.7),
+//    confirmation modal, one
 //    transaction - blocked while own debt pending, auction live, or a trade
 //    involving the player is open (sam/Jeremy debate); otherwise any
 //    time/turn. Token off, removed
@@ -296,21 +297,21 @@ for (const phase of ['buy', 'jail', 'end']) {
     set.every(t => t.owner === null && t.houses === 0));
 }
 
-// --- client: confirmation modal, Bankrupt next to Leave, auction panel ---
+// --- client: confirmation modal, Bankrupt in menu, auction panel ---
 {
   const app = fs.readFileSync(path.join(__dirname, '..', 'public/app.js'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '..', 'public/style.css'), 'utf8');
-  check('confirmation modal exact wording',
-    app.indexOf('Bankrupt and leave?') !== -1 &&
-    app.indexOf("Every property you own goes back to the board and you can\\'t rejoin.") !== -1);
+  check('confirmation modal wording (v7.7 spectating)',
+    app.indexOf('Go bankrupt?') !== -1 &&
+    app.indexOf('You stay and watch') !== -1);
   const indexHtml = fs.readFileSync(path.join(__dirname, '..', 'public/index.html'), 'utf8');
-  check('door button opens menu, no dead #btn-sheet binding',
-    indexHtml.indexOf('id="btn-leave-game"') !== -1 &&
-    app.indexOf("$('#btn-leave-game')") !== -1 &&
-    /btn-leave-game[\s\S]{0,200}addEventListener\('click', openMenu\)/.test(app) &&
+  check('menu button opens menu, no dead #btn-sheet binding',
+    indexHtml.indexOf('id="btn-menu"') !== -1 &&
+    app.indexOf("$('#btn-menu')") !== -1 &&
+    /btn-menu[\s\S]{0,200}addEventListener\('click', openMenu\)/.test(app) &&
     app.indexOf('btn-sheet') === -1 && indexHtml.indexOf('btn-sheet') === -1);
-  check('Bankrupt action next to Leave in menu',
-    /menu-leave-row[\s\S]{0,400}data-bankrupt[\s\S]{0,200}data-leave/.test(app));
+  check('Bankrupt in menu, no Leave (v7.7)',
+    app.indexOf('data-bankrupt') !== -1 && app.indexOf('data-leave') === -1);
   check('confirm posts voluntary bankruptcy',
     app.indexOf("action: 'bankrupt', payload: { voluntary: true }") !== -1);
   check('bankrupt token removed client-side',

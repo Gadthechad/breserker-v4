@@ -421,7 +421,7 @@ const server = http.createServer(async (req, res) => {
       else if (room.status !== 'lobby') result = { ok: false, error: 'Already started.' };
       else if (room.players.length < 2) result = { ok: false, error: 'You need at least two players.' };
       else {
-        room.game = C.createGame(room.players.map(p => ({ id: p.id, name: p.name, color: p.color })), room.settings, room.mapId);
+        room.game = C.createGame(room.players.map(p => ({ id: p.id, name: p.name, color: p.color, bot: !!p.bot })), room.settings, room.mapId);
         room.status = 'playing';
       }
     } else if (type === 'restart') {
@@ -473,43 +473,6 @@ const server = http.createServer(async (req, res) => {
           player.color = cleanColor(data.color, used);
         }
       }
-    } else if (type === 'leave') {
-      // Leaving mid-game hands the seat to a bot instead of killing the game:
-      // the table keeps playing and the player can come back or start another.
-      // Exception (confirmed rule): leaving while in debt is bankruptcy.
-      if (room.game && room.status === 'playing' && P.handleDisconnect(room.game, player.id)) {
-        cancelDebtDisconnect(player);
-        player.connected = false;
-        player.leftAt = Date.now();
-        if (room.game.winner) room.status = 'over';
-        broadcast(room);
-        scheduleBots(room);
-        sendJSON(res, 200, { ok: true, left: true, seat: 'bankrupt', code: room.code });
-        return;
-      }
-      if (room.game && room.status === 'playing') {
-        const gp = C.getPlayer(room.game, player.id);
-        if (gp && !gp.bankrupt) gp.bot = true;
-        player.bot = true;
-        player.connected = false;
-        player.leftAt = Date.now();
-        if (player.name.indexOf('(left)') === -1) player.name += ' (left)';
-        if (player.id === room.hostId) {
-          const human = room.players.find(x => x.id !== player.id && !x.bot);
-          if (human) room.hostId = human.id;
-        }
-        broadcast(room);
-        scheduleBots(room);
-        sendJSON(res, 200, { ok: true, left: true, seat: 'bot', code: room.code });
-        return;
-      }
-      room.players = room.players.filter(p => p.id !== player.id);
-      for (const c of Array.from(room.clients)) if (c.playerId === player.id) { try { c.res.end(); } catch (e) {} room.clients.delete(c); }
-      ensureHost(room);
-      if (!room.players.length) rooms.delete(room.code);
-      else broadcast(room);
-      sendJSON(res, 200, { ok: true, left: true });
-      return;
     } else if (type === 'chat') {
       // simple room chat: the left speech-bubble button, Richup-style.
       // Stored on the room so it survives lobby -> game and reconnects.
@@ -526,6 +489,11 @@ const server = http.createServer(async (req, res) => {
           at: Date.now()
         });
         if (room.chat.length > 200) room.chat.splice(0, room.chat.length - 200);
+        if (room.game) {
+          C.resetAway(C.getPlayer(room.game, player.id));
+          const onClock = A.clockPlayer(room.game);
+          if (onClock && onClock.id === player.id) room.game.lastTurnActionAt = Date.now();
+        }
       }
     } else if (type === 'game') {
       // ---- in-game actions ----

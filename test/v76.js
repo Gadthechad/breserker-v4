@@ -117,15 +117,10 @@ for (const phase of ['buy', 'jail', 'end']) {
   a.money = 0; b.money = 1000;
   P.charge(g, a, 300, 'b', 'rent');
   check('rent debt open', !!g.debt && a.money === -300 && b.money === 1300);
+  check('view exposes no debt block reason (v7.8)',
+    !A.viewState(g).players.find(x => x.id === 'a').voluntaryBankruptBlock);
   const r = vol(g, 'a');
-  check('voluntary blocked while debt pending',
-    !r.ok && /debt is pending/.test(r.error) && !a.bankrupt && !!g.debt, r.error);
-  check('view exposes debt block reason',
-    /debt is pending/.test(
-      A.viewState(g).players.find(x => x.id === 'a').voluntaryBankruptBlock || ''));
-  // forced path (timer/bot, no voluntary flag) is never blocked
-  const rf = A.applyAction(g, 'a', 'bankrupt', {});
-  check('forced bankruptcy from debt still works', rf.ok, rf.error);
+  check('voluntary allowed while debt pending (v7.8)', r.ok && a.bankrupt, r.error);
   check('debt cleared, creditor keeps only the original rent',
     !g.debt && b.money === 1300 && a.money === 0);
   check('turn advanced after debt bankruptcy', C.currentPlayer(g).id === 'b');
@@ -155,11 +150,8 @@ for (const phase of ['buy', 'jail', 'end']) {
   P.charge(g, b, 100, 'd', 'card');
   P.charge(g, c, 100, 'd', 'card');
   check('two debtors queued', g.debt.playerId === 'b' && g.debtQueue.length === 1);
-  check('queued debtor voluntary blocked', !vol(g, 'c').ok && g.debtQueue.length === 1);
-  check('head debtor voluntary blocked', !vol(g, 'b').ok && !!g.debt);
-  A.applyAction(g, 'c', 'bankrupt', {});
-  check('queued debtor forced removed, head stays', g.debt.playerId === 'b' && g.debtQueue.length === 0);
-  A.applyAction(g, 'b', 'bankrupt', {});
+  check('queued debtor voluntary allowed (v7.8)', vol(g, 'c').ok && g.debtQueue.length === 0);
+  check('head debtor voluntary allowed (v7.8)', vol(g, 'b').ok && !g.debt);
   check('head debtor forced bankruptcy clears debt', !g.debt && C.currentPlayer(g).id === 'a');
 }
 
@@ -409,9 +401,9 @@ for (const phase of ['buy', 'jail', 'end']) {
   check('menu Bankrupt disabled with reason when blocked',
     app.indexOf('bankruptBlock ? \' disabled\'') !== -1 &&
     app.indexOf('bankrupt-block-note') !== -1);
-  check('debt bar Bankrupt disabled with reason when blocked',
-    app.indexOf("me.voluntaryBankruptBlock ? ' disabled'") !== -1 &&
-    app.indexOf('esc(me.voluntaryBankruptBlock)') !== -1);
+  check('debt bar Bankrupt only, no raise/text (v7.8)',
+    app.indexOf('<button class="btn bad grow" data-act="bankrupt">Bankrupt</button>') !== -1 &&
+    app.indexOf('Raise $') === -1 && app.indexOf('short. Sell buildings') === -1);
 }
 
 

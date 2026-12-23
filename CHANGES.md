@@ -1,3 +1,8 @@
+## v7.8
+- Debt bankruptcy easy: Bankrupt works during debt (banner Bankrupt only, no Raise/text). Raise via properties/trade, auto-settles at $0.
+- Auction cleanup runs for voluntary bankruptcy too (Jeremy review): a debtor going bankrupt mid-auction is removed from the participants, their bid is withdrawn (next highest leads), and the auction settles at once instead of running its full clock.
+- Test counts: v76 suite is 96 checks (was 98) — three debt-block checks were replaced by the v7.8 debt-bankruptcy checks in test/v78.js (19 checks).
+
 # Build 7.7: no Leave, spectating bankruptcy, away timer
 
 - Leave is removed entirely: no menu action, no server handler, a seat

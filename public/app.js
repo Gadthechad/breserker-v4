@@ -2253,7 +2253,7 @@ function renderCenter() {
     const w = g.players.find(p => p.id === g.winner);
     text = w ? '<b>' + esc(w.name) + '</b> wins!' : 'Game over.';
   } else if (g.debt && g.debt.playerId === me) {
-    text = 'You owe <b>$' + g.debt.amount + '</b>. Raise cash or give up.';
+    text = 'You owe <b>$' + g.debt.amount + '</b>';
   } else if (g.auction) {
     const t = g.tiles[g.auction.tileIdx];
     text = 'Auction: <b>' + esc(t.name) + '</b><br>$' + g.auction.high + ' bid';
@@ -2377,14 +2377,9 @@ function renderActions() {
     const isHost = snap.you === snap.hostId;
     parts.push('<button class="btn primary grow" data-act="' + (isHost ? 'restart' : 'none') + '">' + (isHost ? 'Back to lobby' : 'Game over') + '</button>');
   } else if (g.debt && g.debt.playerId === snap.you) {
-    // the bill already came out of the balance; getting back to $0 clears it
-    const canPay = me.money >= 0;
-    parts.push('<button class="btn good" data-act="payDebt"' + (canPay ? '' : ' disabled') + '>' + (canPay ? 'Continue' : 'Raise $' + g.debt.amount) + '</button>');
-    parts.push('<button class="btn bad" data-act="bankrupt"' + (me.voluntaryBankruptBlock ? ' disabled' : '') + '>Bankrupt</button>');
-    const incomingDebt = g.trades.filter(t => t.toId === snap.you);
-    if (incomingDebt.length) parts.push('<button class="btn warn grow" data-act="openTrade">Trade offer waiting</button>');
-    parts.push('<div class="action-note">You are $' + g.debt.amount + ' short. Sell buildings first (half price), then mortgage, or trade a property for cash. A set with buildings cannot be mortgaged.' +
-      (me.voluntaryBankruptBlock ? ' ' + esc(me.voluntaryBankruptBlock) : '') + '</div>');
+    // Debt banner is Bankrupt only (Great v7.8): raise cash through
+    // properties/trade as usual; getting back to $0 auto-settles.
+    parts.push('<button class="btn bad grow" data-act="bankrupt">Bankrupt</button>');
   } else if (g.debt) {
     const debtor = g.players.find(p => p.id === g.debt.playerId);
     parts.push('<div class="action-note">' + esc(debtor ? debtor.name : 'Someone') + ' is $' + g.debt.amount + ' short. You can trade with them now to help them out.</div>');

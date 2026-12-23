@@ -72,6 +72,9 @@ function playGame(seed, gameNo) {
         turns++;
       }
 
+      const othersAllSkipping = game.order
+        .filter(id => id !== cur.id)
+        .every(id => { const p = C.getPlayer(game, id); return p && p.skipNextTurn; });
       const before = {
         logId: game.log.length ? game.log[game.log.length - 1].id : 0,
         money: moneySum(game),
@@ -139,8 +142,15 @@ function playGame(seed, gameNo) {
       }
       if (act.action === 'endTurn') {
         const next = C.currentPlayer(game);
-        ok(next.id !== cur.id || game.phase === 'over', 'ending a turn moves to the next player', { was: cur.name, now: next.name });
+        // Om Zakaria: if every other solvent player is skipping, the turn
+        // legitimately comes back to the same player.
+        ok(next.id !== cur.id || game.phase === 'over' || othersAllSkipping,
+          'ending a turn moves to the next player', { was: cur.name, now: next.name, othersAllSkipping });
       }
+      // A skipped table can hand the turn straight back to the same player
+      // at the same order index, so the turn key alone does not spot the
+      // new turn; ending a turn always starts the roll count again.
+      if (act.action === 'endTurn') { rollsThisTurn = 0; lastTurnKey = null; }
       lastPlayerMoney = game.players.map(p => p.money);
     }
 

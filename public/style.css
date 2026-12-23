@@ -4162,3 +4162,124 @@ button.sheet-handle:focus-visible { outline: 2px solid var(--accent-2, #a78bfa);
 @media (min-width: 900px) {
   .action-sheet-drawer { display: none !important; }
 }
+
+/* =====================================================================
+   v7.6: voluntary bankruptcy + Richup auction panel.
+   ===================================================================== */
+.menu-leave-row { display: flex; gap: 8px; }
+.menu-leave-row .btn { flex: 1 1 0; }
+.bankrupt-confirm-text { font-size: 15px; color: #e8e2ff; }
+.center-log .feed-line.bad.voluntary .feed-text { color: #ffb3ba; font-weight: 800; }
+
+.auction-head { display: flex; align-items: stretch; gap: 8px; }
+.auction-banner { flex: 1 1 auto; min-width: 0; }
+.auction-name { font-size: 26px; }
+.auction-meta {
+  display: flex; flex-wrap: wrap; gap: 4px 14px;
+  margin: 10px 2px 2px; font-size: 13px; color: var(--muted, #a79fc4);
+}
+.auction-meta b { color: #fff; }
+
+/* Avatar + bid cluster at reference size: 54px avatar, bid is the largest
+   number in the panel, whole cluster about 64px tall - not bigger. */
+.auction-bid-cluster {
+  position: relative;
+  display: flex; align-items: center; gap: 12px;
+  min-height: 64px; margin: 8px 0 4px; padding: 5px 6px;
+}
+.auction-avatar {
+  width: 54px; height: 54px; flex: 0 0 54px;
+  border-radius: 50%;
+}
+.auction-avatar-empty {
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255,255,255,.08); color: var(--muted, #a79fc4);
+  font-size: 24px; font-weight: 900;
+  border: 2px dashed rgba(255,255,255,.28);
+}
+.auction-bid-copy { display: flex; flex-direction: column; min-width: 0; line-height: 1.05; }
+.auction-bid-label {
+  font-size: 11px; font-weight: 800; letter-spacing: 1.4px;
+  text-transform: uppercase; color: var(--muted, #a79fc4);
+}
+.auction-bid-amount {
+  font-size: 44px; font-weight: 950; color: #fff;
+  font-variant-numeric: tabular-nums; letter-spacing: -.01em;
+}
+.auction-bidder { font-size: 13.5px; font-weight: 750; color: #d9d2f2; }
+.auction-bid-float {
+  position: absolute; left: 78px; top: -2px;
+  color: #3ecf6e; font-size: 19px; font-weight: 950;
+  font-variant-numeric: tabular-nums; pointer-events: none;
+  text-shadow: 0 2px 8px rgba(0,0,0,.55);
+  animation: auctionBidFloat 1.15s ease-out forwards;
+}
+@keyframes auctionBidFloat {
+  0% { opacity: 0; transform: translateY(8px) scale(.9); }
+  18% { opacity: 1; transform: translateY(0) scale(1.06); }
+  100% { opacity: 0; transform: translateY(-26px) scale(1); }
+}
+
+.auction-timer { margin: 6px 2px 6px; }
+.auction-clock { font-size: 17px; font-variant-numeric: tabular-nums; }
+.auction-bar { position: relative; overflow: visible; margin: 0 7px 12px; }
+#auction-bar-fill { transition: transform .2s linear; }
+.auction-bar-dot {
+  position: absolute; top: 50%; width: 14px; height: 14px;
+  border-radius: 50%; border: 2px solid #fff;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 2px 8px rgba(0,0,0,.5);
+  transition: left .2s linear;
+}
+
+/* Full rent card inside the panel: two columns, When | Get, shaded tiers. */
+.auction-rent {
+  border: 1px solid rgba(255,255,255,.10); border-radius: 13px;
+  overflow: hidden; margin: 0 0 12px; background: rgba(255,255,255,.03);
+}
+.auction-rent-head, .auction-rent-row {
+  display: grid; grid-template-columns: 1fr auto; gap: 16px;
+  align-items: center; padding: 7px 12px;
+}
+.auction-rent-head {
+  font-size: 11px; font-weight: 900; letter-spacing: 1.3px;
+  text-transform: uppercase; color: var(--muted, #a79fc4);
+  background: rgba(255,255,255,.07);
+}
+.auction-rent-row { font-size: 14.5px; color: #e8e2ff; }
+.auction-rent-row.alt { background: rgba(167,139,250,.13); }
+.auction-rent-row b { color: #fff; font-variant-numeric: tabular-nums; }
+
+/* Resulting amount big, increment small underneath. */
+.bid-btn b { font-size: 24px; }
+.bid-btn small { font-size: 12.5px; }
+@media (prefers-reduced-motion: reduce) {
+  .auction-bid-float { animation: none; opacity: 1; }
+}
+/* auction panel fits a 360x740 phone without clipping the rent card */
+.modal-card:has(.auction-head) { gap: 7px; }
+.modal-card:has(.auction-head) > * { flex: 0 0 auto; }
+.auction-banner { min-height: 54px; padding: 8px 12px; }
+.auction-meta { margin-top: 2px; }
+.auction-bid-cluster { min-height: 60px; margin: 2px 0 0; padding: 3px 6px; }
+.auction-bid-float { left: 168px; top: -4px; }
+.auction-timer { margin: 2px 2px 4px; }
+.auction-bar { margin-bottom: 8px; }
+.auction-rent { margin-bottom: 4px; }
+.auction-rent-head, .auction-rent-row { padding: 5px 12px; }
+.auction-rent-row { font-size: 13.5px; }
+.modal-card:has(.auction-head) .bid-btn { min-height: 58px; }
+.modal-card:has(.auction-head) .modal-actions .btn { min-height: 48px; }
+.auction-bid-copy { line-height: .95; }
+.auction-bid-amount { line-height: .95; }
+
+/* Collapsible auction rent card: summary row always, table on tap. */
+.auction-rent-summary {
+  display: flex; width: 100%; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 10px 12px; border: 0; background: transparent;
+  color: #fff; font: inherit; font-size: 15px; font-weight: 800;
+  cursor: pointer; text-align: left;
+}
+.auction-rent-summary:active { background: rgba(167,139,250,.16); }
+.auction-rent-chevron { color: var(--muted, #a79fc4); font-size: 16px; }
+.bankrupt-block-note { margin-top: 8px; }

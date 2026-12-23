@@ -1,3 +1,45 @@
+# Build 7.6: voluntary bankruptcy, Richup auction panel
+
+From Hatem live testing (2026-12-23, Jeremy spec), amended after the
+sam/Jeremy debate (Hatem: argue, don't yes-sir):
+
+- Voluntary bankruptcy is blocked while the player's own debt is
+  pending, while any auction is live, or while a trade offer involving
+  them is open - quitting is a choice, dodging a bill is not. Otherwise
+  any time, any turn. The Bankrupt button disables with the reason shown
+  (menu and debt bar); forced bankruptcy (timer/bot/disconnect) is never
+  blocked.
+- Auction rent card is collapsible, default collapsed always: a summary
+  row ("Rent $X, hotel $Y") taps open to the full When/Get table, and
+  resets collapsed for every new auction.
+- Bid increments scale with list price: 5% / 20% / 50%, rounded to the
+  nearest $5 with a $5 floor. Buttons still lead with the resulting
+  amount.
+- Anti-snipe: a bid in the final 2 seconds resets the clock to 3
+  seconds, at most 5 extensions; the deadline boundary is inclusive
+  (a bid at endsAt is already too late).
+
+- Voluntary bankruptcy: a Bankrupt action sits next to Leave in the menu,
+  behind a confirmation modal ("Bankrupt and leave? Every property you
+  own goes back to the board and you can't rejoin."). Subject to the
+  guards above, it runs as one
+  transaction: token off the board, removed from the turn order, every
+  property back to the board unowned with buildings cleared and mortgages
+  lifted, cash zeroed with no payout to anyone, pending trades cancelled,
+  any auction bid withdrawn (the next highest bid leads again), turn
+  advances if it was theirs, last solvent player wins. The log reads
+  "X went bankrupt voluntarily", distinct from forced bankruptcy. Houses
+  are unlimited - there is no bank house stock, so cleared buildings
+  simply leave the board.
+- Auction panel rebuilt Richup-style: property header with flag/swatch
+  and large name, leading bidder avatar circle left of the current bid
+  (the largest number in the panel, cluster kept at reference size), the
+  full rent card inside the panel as a two-column When/Get table with
+  alternating shaded tiers, bid buttons showing the resulting amount big
+  over the small increment, a "Sold in N" hammer timer over a progress
+  bar whose dot rides in the leader's colour, and a green +$amount float
+  on each new bid. Bids are uncapped subject to cash.
+
 # Build 7.5: scaled repairs, mortgage sibling, trades reopen, log scrolls
 
 From Great's live playtest (2026-12-23, Middle East, Lighter/Jordan).

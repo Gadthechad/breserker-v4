@@ -151,33 +151,10 @@ function boot() {
   $('#btn-chat').addEventListener('click', () => { S.tab = 'chat'; renderGame(); toggleSideSheet(true); });
   const chatTop = $('#btn-chat-top');
   if (chatTop) chatTop.addEventListener('click', () => { S.tab = 'chat'; renderGame(); toggleSideSheet(true); });
+  // The door opens the menu (Leave and Bankrupt live inside it); it does
+  // not leave directly, or Bankrupt would be unreachable (Jeremy review).
   const leaveBtn = $('#btn-leave-game');
-  if (leaveBtn) leaveBtn.addEventListener('click', () => {
-    // one tap asks, the second tap leaves: a mis-tap must not end your seat
-    const row = leaveBtn.parentNode;
-    if (!row.classList.contains('confirming')) {
-      row.classList.add('confirming');
-      leaveBtn.setAttribute('aria-label', 'Tap again to leave');
-      toast('Tap the door again to leave. Your seat becomes a bot.');
-      setTimeout(() => row.classList.remove('confirming'), 6000);
-      return;
-    }
-    row.classList.remove('confirming');
-    const code = S.snap ? S.snap.code : '';
-    post('leave').then(() => {
-      // the seat is a bot now: go back to the door with the code still in hand
-      localStorage.removeItem('landlord.session');
-      S.snap = null; S.session = null;
-      if (S.es) { try { S.es.close(); } catch (e) {} S.es = null; }
-      // back at the door with the code in hand: the big button is Join
-      S.inviteCode = code || '';
-      const inp = $('#code-input');
-      if (inp && code) inp.value = code;
-      paintHome();
-      setScreen('home');
-      toast('You left. The bots keep the table going - code ' + code + '.');
-    });
-  });
+  if (leaveBtn) leaveBtn.addEventListener('click', openMenu);
   const helpBtn = $('#btn-help');
   if (helpBtn) helpBtn.addEventListener('click', () => { S.tab = 'help'; renderGame(); toggleSideSheet(true); });
   $('#side-sheet').addEventListener('click', e => { if (e.target.id === 'side-sheet') toggleSideSheet(false); });
@@ -209,8 +186,6 @@ function boot() {
   });
   const rulesBtn = $('#btn-rules');
   if (rulesBtn) rulesBtn.addEventListener('click', openRules);
-  const menuBtn = $('#btn-sheet');
-  if (menuBtn) menuBtn.addEventListener('click', openMenu);
 
   $('#tabs').addEventListener('click', e => {
     const b = e.target.closest('button[data-tab]');
@@ -1127,9 +1102,12 @@ function handleEvent(ev) {
       break;
     case 'bankrupt': {
       cue('door');
-      toast(nameOf(ev.playerId) + ' is bankrupt.', true);
-      const tok = S.tokenEls[ev.playerId];
-      if (tok && !REDUCED) { tok.classList.add('falling'); setTimeout(() => tok.classList.remove('falling'), 900); }
+      toast(nameOf(ev.playerId) + (ev.voluntary ? ' went bankrupt.' : ' is bankrupt.'), true);
+      // Bankruptcy closes the table's modals (trade/tile/menu/confirm); a
+      // still-running auction reopens fresh from syncAuctionModal, and
+      // game-over replaces it when the last solvent player wins.
+      if (S.modalKind && S.modalKind !== 'gameover') closeModal();
+      toggleSideSheet(false);
       break;
     }
     case 'jail':
@@ -1373,16 +1351,23 @@ function tickClock() {
   if (auctionClock && g.auction) {
     const leftMs = Math.max(0, g.auction.endsAt - Date.now());
     const leftS = Math.ceil(leftMs / 1000);
-    auctionClock.textContent = leftS + 's';
+    auctionClock.textContent = '🔨 Sold in ' + leftS;
     const card = $('#modal-card');
     if (card) card.classList.toggle('auction-urgent', leftMs <= 5000);
+    const leader = g.auction.highBidder
+      ? g.players.find(p => p.id === g.auction.highBidder) : null;
+    const leaderColor = leader ? leader.color : '#ffb020';
+    // Each bid resets a fixed 10s window, so progress is left/10s.
+    const progress = Math.max(0, Math.min(1, leftMs / 10000));
     const bar = $('#auction-bar-fill');
     if (bar) {
-      if (!S.auctionSpan || S.auctionSpanFor !== g.auction.tileIdx + ':' + g.auction.high) {
-        S.auctionSpanFor = g.auction.tileIdx + ':' + g.auction.high;
-        S.auctionSpan = Math.max(leftMs, 1000);
-      }
-      bar.style.transform = 'scaleX(' + Math.max(0, Math.min(1, leftMs / S.auctionSpan)) + ')';
+      bar.style.transform = 'scaleX(' + progress + ')';
+      bar.style.background = leaderColor;
+    }
+    const dot = $('#auction-bar-dot');
+    if (dot) {
+      dot.style.left = (progress * 100) + '%';
+      dot.style.background = leaderColor;
     }
     if (leftS <= 3 && leftS > 0 && S._auctionTickS !== leftS) { S._auctionTickS = leftS; cue('tick', { rate: 1.6 }); }
   }
@@ -1871,14 +1856,14 @@ function ensureTokens() {
   const g = S.snap.game;
   const layer = $('#token-layer');
   if (!layer) return;
-  const ids = g.players.map(p => p.id);
+  const ids = g.players.filter(p => !p.bankrupt).map(p => p.id);
   Object.keys(S.tokenEls).forEach(id => {
     if (ids.indexOf(id) === -1) {
       if (S.tokenEls[id].parentNode) S.tokenEls[id].parentNode.removeChild(S.tokenEls[id]);
       delete S.tokenEls[id];
     }
   });
-  g.players.forEach(p => {
+  g.players.filter(p => !p.bankrupt).forEach(p => {
     let el = S.tokenEls[p.id];
     if (!el) {
       el = document.createElement('div');
@@ -1903,7 +1888,7 @@ function positionTokens(skipId) {
   const g = S.snap.game;
   if (!g) return;
   const byTile = {};
-  g.players.forEach(p => {
+  g.players.filter(p => !p.bankrupt).forEach(p => {
     // a player whose move has not played yet stands where they were
     const pos = (S.hold && S.hold[p.id] != null) ? S.hold[p.id] : p.pos;
     if (!byTile[pos]) byTile[pos] = [];
@@ -2288,6 +2273,7 @@ function renderCenter() {
     const cls = (l) => {
       const k = l.kind || '';
       if (k === 'money') return ' money';
+      if (k === 'bankrupt-voluntary') return ' bad voluntary';
       if (k === 'bad' || k === 'bankrupt') return ' bad';
       if (k === 'turn' || k === 'card') return ' strong';
       return '';
@@ -2345,17 +2331,20 @@ function renderActions() {
     return;
   }
 
-  if (g.phase === 'over') {
+  if (me.bankrupt && g.phase !== 'over') {
+    parts.push('<div class="action-note playing"><span>You went bankrupt. You are out of the game.</span></div>');
+  } else if (g.phase === 'over') {
     const isHost = snap.you === snap.hostId;
     parts.push('<button class="btn primary grow" data-act="' + (isHost ? 'restart' : 'none') + '">' + (isHost ? 'Back to lobby' : 'Game over') + '</button>');
   } else if (g.debt && g.debt.playerId === snap.you) {
     // the bill already came out of the balance; getting back to $0 clears it
     const canPay = me.money >= 0;
     parts.push('<button class="btn good" data-act="payDebt"' + (canPay ? '' : ' disabled') + '>' + (canPay ? 'Continue' : 'Raise $' + g.debt.amount) + '</button>');
-    parts.push('<button class="btn bad" data-act="bankrupt">Give up</button>');
+    parts.push('<button class="btn bad" data-act="bankrupt"' + (me.voluntaryBankruptBlock ? ' disabled' : '') + '>Bankrupt</button>');
     const incomingDebt = g.trades.filter(t => t.toId === snap.you);
     if (incomingDebt.length) parts.push('<button class="btn warn grow" data-act="openTrade">Trade offer waiting</button>');
-    parts.push('<div class="action-note">You are $' + g.debt.amount + ' short. Sell buildings first (half price), then mortgage, or trade a property for cash. A set with buildings cannot be mortgaged.</div>');
+    parts.push('<div class="action-note">You are $' + g.debt.amount + ' short. Sell buildings first (half price), then mortgage, or trade a property for cash. A set with buildings cannot be mortgaged.' +
+      (me.voluntaryBankruptBlock ? ' ' + esc(me.voluntaryBankruptBlock) : '') + '</div>');
   } else if (g.debt) {
     const debtor = g.players.find(p => p.id === g.debt.playerId);
     parts.push('<div class="action-note">' + esc(debtor ? debtor.name : 'Someone') + ' is $' + g.debt.amount + ' short. You can trade with them now to help them out.</div>');
@@ -2398,6 +2387,7 @@ function onActionClick(e) {
   const act = btn.dataset.act;
   if (act === 'none') return;
   if (act === 'restart') { post('restart'); return; }
+  if (act === 'bankrupt') { openBankruptConfirm(); return; }
   if (act === 'openAuction') { openAuction(); return; }
   if (act === 'tradeDebtor') {
     const g2 = S.snap.game;
@@ -2460,6 +2450,18 @@ function renderGame() {
     const keep = card ? card.scrollTop : 0;
     openTile(S.modalTile);
     if (card) card.scrollTop = keep;
+  }
+  // A trade modal whose offer was cancelled (bankruptcy) or whose partner
+  // went bankrupt closes instead of stranding a dead offer on screen.
+  if (S.modalKind === 'trade') {
+    const meNow = g.players.find(p => p.id === snap.you);
+    const partner = S.trade && S.trade.toId
+      ? g.players.find(p => p.id === S.trade.toId) : null;
+    const viewedGone = S.modalTradeId &&
+      !g.trades.some(t => t.id === S.modalTradeId);
+    if ((meNow && meNow.bankrupt) || (partner && partner.bankrupt) || viewedGone) {
+      closeModal();
+    }
   }
   syncAuctionModal();
   const over = g.phase === 'over';
@@ -2774,6 +2776,7 @@ function tradeSide(g, key, p, list, cash, selected, cards, mode) {
 }
 
 function renderTradeModal() {
+  S.modalTradeId = null;
   const snap = S.snap;
   if (!snap || !snap.game) { closeModal(); return; }
   const g = snap.game;
@@ -2816,6 +2819,7 @@ function openTradeView(tradeId) {
   if (!g) return;
   const t = g.trades.find(x => x.id === tradeId);
   if (!t) return;
+  S.modalTradeId = tradeId;
   const other = g.players.find(p => p.id === t.fromId);
   const recipient = g.players.find(p => p.id === t.toId);
   if (!other || !recipient) return;
@@ -3163,6 +3167,11 @@ function bindModal(kind) {
     card.querySelectorAll('[data-bid]').forEach(b => {
       b.onclick = () => post('game', { action: 'bid', payload: { amount: Number(b.dataset.bid) } });
     });
+    const rentToggle = card.querySelector('[data-rent-toggle]');
+    if (rentToggle) rentToggle.onclick = () => {
+      S.auctionRentOpen = !S.auctionRentOpen;
+      renderAuctionModal();
+    };
     const pass = card.querySelector('[data-pass]');
     if (pass) pass.onclick = () => post('game', { action: 'pass' });
   }
@@ -3179,7 +3188,33 @@ function bindModal(kind) {
     if (rules) rules.onclick = openRules;
     const leave = card.querySelector('[data-leave]');
     if (leave) leave.onclick = leaveRoom;
+    const bankruptBtn = card.querySelector('[data-bankrupt]');
+    if (bankruptBtn) bankruptBtn.onclick = openBankruptConfirm;
   }
+  if (kind === 'bankrupt-confirm') {
+    card.querySelectorAll('[data-close]').forEach(b => { b.onclick = closeModal; });
+    const confirmBtn = card.querySelector('[data-bankrupt-confirm]');
+    if (confirmBtn) confirmBtn.onclick = () => {
+      confirmBtn.disabled = true;
+      closeModal();
+      post('game', { action: 'bankrupt', payload: { voluntary: true } });
+    };
+  }
+}
+
+function openBankruptConfirm() {
+  const g = S.snap && S.snap.game;
+  const me = g && g.players.find(p => p.id === S.snap.you);
+  if (me && me.voluntaryBankruptBlock) { toast(me.voluntaryBankruptBlock, true); return; }
+  openModal('bankrupt-confirm',
+    '<div class="modal-head"><div style="flex:1">' +
+    '<div class="modal-title">Bankrupt and leave?</div>' +
+    '<div class="modal-sub bankrupt-confirm-text">Every property you own goes back to the board and you can\'t rejoin.</div></div>' +
+    '<button class="modal-close" data-close="1" aria-label="Close">×</button></div>' +
+    '<div class="modal-actions">' +
+    '<button class="btn" data-close="1">Cancel</button>' +
+    '<button class="btn bad" data-bankrupt-confirm="1">Bankrupt and leave</button>' +
+    '</div>');
 }
 
 function openTile(i) {
@@ -3283,6 +3318,65 @@ function openTile(i) {
     (actions ? '<div class="modal-actions">' + actions + '</div>' : ''));
 }
 
+function auctionRentRows(g, t) {
+  const money = v => '$' + v;
+  let tiers = [];
+  if (t.type === 'property' && t.rents) {
+    tiers.push(['Rent', money(t.rents[0])]);
+    const set = g.groups[t.group] ? g.tiles.filter(x => x.group === t.group) : [];
+    if (g.settings.doubleRentFullSet && set.length > 1) {
+      tiers.push(['Full set rent', money(t.rents[0] * 2)]);
+    }
+    const labels = ['1 house', '2 houses', '3 houses', '4 houses', 'Hotel'];
+    labels.forEach((label, idx) => {
+      if (t.rents[idx + 1] != null) tiers.push([label, money(t.rents[idx + 1])]);
+    });
+    if (t.houseCost) tiers.push(['House cost', money(t.houseCost)]);
+  } else if (t.type === 'airport') {
+    tiers = [['1 airport', '$25'], ['2 airports', '$50'],
+      ['3 airports', '$100'], ['4 airports', '$200']];
+  } else if (t.type === 'utility') {
+    tiers = [['1 utility', '4x dice'], ['2 utilities', '10x dice']];
+  }
+  if (t.mortgage) tiers.push(['Mortgage', money(t.mortgage)]);
+  if (!tiers.length) return '';
+  // Collapsible, default collapsed always (sam/Jeremy debate): the summary
+  // row carries the two numbers bidders actually compare, tapping it opens
+  // the full When/Get table.
+  const open = !!S.auctionRentOpen;
+  let summary;
+  if (t.type === 'property' && t.rents) {
+    summary = 'Rent $' + t.rents[0] + ', hotel $' + t.rents[t.rents.length - 1];
+  } else if (t.type === 'airport') {
+    summary = 'Rent $25–$200';
+  } else if (t.type === 'utility') {
+    summary = 'Rent 4x–10x dice';
+  } else {
+    summary = 'Rent card';
+  }
+  return '<div class="auction-rent' + (open ? ' open' : '') + '">' +
+    '<button class="auction-rent-summary" data-rent-toggle="1" aria-expanded="' + open + '">' +
+    '<span>' + esc(summary) + '</span><span class="auction-rent-chevron" aria-hidden="true">' +
+    (open ? '▾' : '▸') + '</span></button>' +
+    (open
+      ? '<div role="table" aria-label="Rent card">' +
+        '<div class="auction-rent-head" role="row"><span>When</span><span>Get</span></div>' +
+        tiers.map((row, idx) =>
+          '<div class="auction-rent-row' + (idx % 2 ? ' alt' : '') + '" role="row">' +
+          '<span>' + esc(row[0]) + '</span><b>' + esc(row[1]) + '</b></div>').join('') +
+        '</div>'
+      : '') +
+    '</div>';
+}
+
+// Bid increments scale with list price (sam/Jeremy debate, Hatem ruling):
+// 5% / 20% / 50%, each rounded to the nearest $5 with a $5 floor, so a
+// cheap tile crawls in small steps and a Cairo-class tile jumps properly.
+function bidIncrements(price) {
+  return [0.05, 0.20, 0.50].map(frac =>
+    Math.max(5, Math.round(price * frac / 5) * 5));
+}
+
 function renderAuctionModal() {
   const snap = S.snap;
   const g = snap.game;
@@ -3291,25 +3385,35 @@ function renderAuctionModal() {
   const me = g.players.find(p => p.id === snap.you);
   const high = a.highBidder ? g.players.find(p => p.id === a.highBidder) : null;
   const passed = a.active.indexOf(snap.you) === -1;
+  const meta = g.groups[t.group];
+  const leftMs = Math.max(0, a.endsAt - Date.now());
+  const leftS = Math.ceil(leftMs / 1000);
+  const progress = Math.max(0, Math.min(1, leftMs / 10000));
+  const leaderColor = high ? high.color : '#ffb020';
 
   let controls = '';
-  if (passed) {
-    controls = '<div class="empty">You passed on this one.</div>';
-  } else if (me.bankrupt) {
+  if (me.bankrupt) {
     controls = '<div class="empty">You are out of the game.</div>';
+  } else if (passed) {
+    controls = '<div class="empty">You passed on this one.</div>';
   } else {
-    const increments = [2, 10, 100];
+    const increments = bidIncrements(t.price);
     controls = '<div class="bid-row">' +
-      increments.map(inc => {
+      increments.map((inc, idx) => {
         const total = a.high + inc;
         const afford = total <= me.money;
-        return '<button class="btn bid-btn' + (inc === 100 ? ' bid-big' : '') + '" data-bid="' + total + '"' + (afford ? '' : ' disabled') + '>' +
-          '<b>+$' + inc + '</b><small>$' + total + '</small></button>';
+        return '<button class="btn bid-btn' + (idx === increments.length - 1 ? ' bid-big' : '') +
+          '" data-bid="' + total + '"' + (afford ? '' : ' disabled') + '>' +
+          '<b>$' + total + '</b><small>+$' + inc + '</small></button>';
       }).join('') +
       '</div><div class="modal-actions"><button class="btn bad" data-pass="1">Pass</button></div>' +
-      (a.high + 2 > me.money ? '<div class="action-note">You cannot cover the next bid.</div>' : '');
+      (a.high + increments[0] > me.money ? '<div class="action-note">You cannot cover the next bid.</div>' : '');
   }
-  const bidPopped = S._auctionHigh !== undefined && S._auctionHigh !== a.high;
+
+  // Green +$amount float on a new bid: delta against the previous high we
+  // rendered. Same-high re-renders do not float again.
+  const prevHigh = S._auctionHigh;
+  const bidDelta = (prevHigh !== undefined && a.high > prevHigh) ? a.high - prevHigh : 0;
   S._auctionHigh = a.high;
 
   const activeNames = a.active.map(id => {
@@ -3318,22 +3422,47 @@ function renderAuctionModal() {
   }).filter(Boolean).join(', ');
 
   openModal('auction',
-    '<div class="modal-head"><div style="flex:1">' +
-    '<div class="modal-title">Auction · ' + esc(t.name) + '</div>' +
-    '<div class="modal-sub auction-sub">' + (high ? faceHtml(high) : '') +
-    '<span class="' + (bidPopped ? 'bid-pop' : '') + '">' + esc(high ? 'Highest bid $' + a.high + ' by ' + high.name : 'No bids yet — opening bid $2') + '</span>' +
-    ' · <span id="auction-clock" class="auction-clock">–</span> left</div></div>' +
+    '<div class="auction-head">' +
+    '<div class="deed-banner auction-banner" style="background:color-mix(in srgb, ' +
+      (meta ? meta.color : groupColor(g, t)) + ' 42%, #211c3d);color:#ffffff">' +
+    '<span class="deed-flag">' + (t.type === 'property' ? (tileArt(g, t) || '') : kindIcon(t)) + '</span>' +
+    '<span class="deed-name auction-name">' + esc(t.name) + '</span>' +
+    '</div>' +
     '<button class="modal-close" data-close="1" aria-label="Close">×</button></div>' +
-    '<div class="auction-bar"><div id="auction-bar-fill"></div></div>' +
-    '<div class="kv"><span>List price</span><b>$' + t.price + '</b></div>' +
-    '<div class="kv"><span>Your cash</span><b>$' + me.money + '</b></div>' +
-    '<div class="kv"><span>Still bidding</span><b>' + (activeNames || 'nobody') + '</b></div>' +
+    '<div class="auction-meta"><span>List price <b>$' + t.price + '</b></span>' +
+    '<span>Your cash <b>$' + me.money + '</b></span>' +
+    '<span>Still bidding <b>' + (activeNames || 'nobody') + '</b></span></div>' +
+    '<div class="auction-bid-cluster">' +
+    (high ? faceHtml(high, 'face auction-avatar')
+      : '<div class="face auction-avatar auction-avatar-empty" aria-hidden="true">?</div>') +
+    '<div class="auction-bid-copy">' +
+    '<span class="auction-bid-label">Current bid</span>' +
+    '<span class="auction-bid-amount' + (bidDelta ? ' bid-pop' : '') + '">$' + a.high + '</span>' +
+    '<span class="auction-bidder">' + esc(high ? high.name + ' leads' : 'No bids yet') + '</span>' +
+    '</div>' +
+    (bidDelta ? '<span class="auction-bid-float">+$' + bidDelta + '</span>' : '') +
+    '</div>' +
+    '<div class="auction-timer"><span id="auction-clock" class="auction-clock">🔨 Sold in ' + leftS + '</span></div>' +
+    '<div class="auction-bar"><div id="auction-bar-fill" style="transform:scaleX(' + progress +
+      ');background:' + leaderColor + '"></div>' +
+    '<span id="auction-bar-dot" class="auction-bar-dot" style="left:' + (progress * 100) +
+      '%;background:' + leaderColor + '"></span></div>' +
+    auctionRentRows(g, t) +
     controls);
 }
 
 function syncAuctionModal() {
   const g = S.snap.game;
-  if (!g.auction) { S._auctionHigh = undefined; S.auctionSpan = null; hideModalIf('auction'); return; }
+  if (!g.auction) {
+    S._auctionHigh = undefined; S.auctionSpan = null;
+    S.auctionRentOpen = false; S._auctionTile = undefined;
+    hideModalIf('auction'); return;
+  }
+  // Rent card starts collapsed for every new auction, always.
+  if (S._auctionTile !== g.auction.tileIdx) {
+    S._auctionTile = g.auction.tileIdx;
+    S.auctionRentOpen = false;
+  }
   if (S.modalKind && S.modalKind !== 'auction') return;
   if (S.modalKind !== 'auction') renderAuctionModal();
   else {
@@ -3444,6 +3573,8 @@ function toggleSideSheet(force) {
 function openMenu() {
   const snap = S.snap;
   if (!snap) return;
+  const me = snap.game && snap.game.players.find(p => p.id === snap.you);
+  const bankruptBlock = me ? me.voluntaryBankruptBlock : null;
   const link = location.origin + '/?room=' + snap.code;
   openModal('menu',
     '<div class="modal-head"><div style="flex:1"><div class="modal-title">Room ' + esc(snap.code) + '</div>' +
@@ -3451,7 +3582,11 @@ function openMenu() {
     '<button class="modal-close" data-close="1">×</button></div>' +
     '<button class="btn" data-copy="1">Copy invite link</button>' +
     '<button class="btn" data-rules="1">Rules, board and current settings</button>' +
-    '<button class="btn bad" data-leave="1">Leave the game</button>');
+    '<div class="menu-leave-row">' +
+    (snap.game && snap.game.phase !== 'over' && me && !me.bankrupt
+      ? '<button class="btn bad" data-bankrupt="1"' + (bankruptBlock ? ' disabled' : '') + '>Bankrupt</button>' : '') +
+    '<button class="btn bad" data-leave="1">Leave the game</button></div>' +
+    (bankruptBlock ? '<div class="action-note bankrupt-block-note">' + esc(bankruptBlock) + '</div>' : ''));
 }
 
 function openRules() {

@@ -280,9 +280,9 @@ function pairSet(g) {
   check('each bid resets the window to ~10s',
     g.auction.endsAt - t1ms > 9000 && g.auction.endsAt - t1ms <= 10000, g.auction.endsAt - t1ms);
   const v = A.viewState(g);
-  check('auction state shape unchanged',
+  check('auction state shape (incl. anti-snipe extensions)',
     JSON.stringify(Object.keys(v.auction).sort()) ===
-    JSON.stringify(['active', 'endsAt', 'high', 'highBidder', 'passed', 'tileIdx']),
+    JSON.stringify(['active', 'endsAt', 'extensions', 'high', 'highBidder', 'passed', 'tileIdx']),
     Object.keys(v.auction).join(','));
 }
 

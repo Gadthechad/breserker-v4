@@ -41,7 +41,7 @@ function aProp(g) { return g.tiles.find(t => t.price && t.type === 'property'); 
   check('creditor does NOT get -355 on bankruptcy', c.money === 1355, c.money);
   check('bankrupt balance is zeroed', a.money === 0 && a.bankrupt, a.money);
   check('only the written-off shortfall leaves the table total', total(g) === before + 355, before + ' -> ' + total(g));
-  check('debt is cleared and the turn moves on', !g.debt && g.turn !== 0, JSON.stringify({ debt: g.debt, turn: g.turn }));
+  check('debt is cleared and the turn moves on', !g.debt && C.currentPlayer(g).id === 'b' && g.order.indexOf('a') === -1, JSON.stringify({ debt: g.debt, turn: g.turn, order: g.order }));
 }
 
 // 2. Bankruptcy to the bank: pot keeps what was charged, no negative transfer.

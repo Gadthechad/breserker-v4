@@ -10,44 +10,23 @@
   "startingCash": 1500,
   "groups": [
     {
-      "id": "ca-east",
-      "name": "Eastern Canada",
+      "id": "ca",
+      "name": "Canada",
       "color": "#c0392b",
       "flag": "ca",
       "houseCost": 50
     },
     {
-      "id": "ca-west",
-      "name": "Western Canada",
-      "color": "#e67e22",
-      "flag": "ca",
-      "houseCost": 50
-    },
-    {
-      "id": "de-north",
-      "name": "Northern Germany",
+      "id": "de",
+      "name": "Germany",
       "color": "#9b3f4d",
       "flag": "de",
       "houseCost": 100
     },
     {
-      "id": "de-south",
-      "name": "Southern Germany",
-      "color": "#7d3c98",
-      "flag": "de",
-      "houseCost": 100
-    },
-    {
-      "id": "uk-north",
-      "name": "Northern UK",
+      "id": "gb",
+      "name": "United Kingdom",
       "color": "#2f5fd0",
-      "flag": "gb",
-      "houseCost": 150
-    },
-    {
-      "id": "uk-south",
-      "name": "Southern UK",
-      "color": "#b0479c",
       "flag": "gb",
       "houseCost": 150
     },
@@ -55,13 +34,6 @@
       "id": "us",
       "name": "United States",
       "color": "#5c6bc0",
-      "flag": "us",
-      "houseCost": 200
-    },
-    {
-      "id": "us-coast",
-      "name": "USA Coast to Coast",
-      "color": "#16a085",
       "flag": "us",
       "houseCost": 200
     }
@@ -74,7 +46,7 @@
     {
       "type": "property",
       "name": "Ottawa",
-      "group": "ca-east",
+      "group": "ca",
       "price": 60,
       "rents": [
         2,
@@ -92,7 +64,7 @@
     {
       "type": "property",
       "name": "Quebec City",
-      "group": "ca-east",
+      "group": "ca",
       "price": 60,
       "rents": [
         4,
@@ -116,7 +88,7 @@
     {
       "type": "property",
       "name": "Montreal",
-      "group": "ca-east",
+      "group": "ca",
       "price": 100,
       "rents": [
         6,
@@ -134,7 +106,7 @@
     {
       "type": "property",
       "name": "Vancouver",
-      "group": "ca-west",
+      "group": "ca",
       "price": 100,
       "rents": [
         6,
@@ -148,7 +120,7 @@
     {
       "type": "property",
       "name": "Toronto",
-      "group": "ca-west",
+      "group": "ca",
       "price": 120,
       "rents": [
         8,
@@ -166,7 +138,7 @@
     {
       "type": "property",
       "name": "Wolfsburg",
-      "group": "de-north",
+      "group": "de",
       "price": 140,
       "rents": [
         10,
@@ -185,7 +157,7 @@
     {
       "type": "property",
       "name": "Cologne",
-      "group": "de-north",
+      "group": "de",
       "price": 140,
       "rents": [
         10,
@@ -199,7 +171,7 @@
     {
       "type": "property",
       "name": "Hamburg",
-      "group": "de-north",
+      "group": "de",
       "price": 160,
       "rents": [
         12,
@@ -218,7 +190,7 @@
     {
       "type": "property",
       "name": "Frankfurt",
-      "group": "de-south",
+      "group": "de",
       "price": 180,
       "rents": [
         14,
@@ -236,7 +208,7 @@
     {
       "type": "property",
       "name": "Munich",
-      "group": "de-south",
+      "group": "de",
       "price": 180,
       "rents": [
         14,
@@ -250,7 +222,7 @@
     {
       "type": "property",
       "name": "Berlin",
-      "group": "de-south",
+      "group": "de",
       "price": 200,
       "rents": [
         15,
@@ -268,7 +240,7 @@
     {
       "type": "property",
       "name": "Glasgow",
-      "group": "uk-north",
+      "group": "gb",
       "price": 220,
       "rents": [
         20,
@@ -286,7 +258,7 @@
     {
       "type": "property",
       "name": "Cambridge",
-      "group": "uk-north",
+      "group": "gb",
       "price": 220,
       "rents": [
         20,
@@ -300,7 +272,7 @@
     {
       "type": "property",
       "name": "Liverpool",
-      "group": "uk-north",
+      "group": "gb",
       "price": 240,
       "rents": [
         20,
@@ -319,7 +291,7 @@
     {
       "type": "property",
       "name": "Birmingham",
-      "group": "uk-south",
+      "group": "gb",
       "price": 260,
       "rents": [
         20,
@@ -333,7 +305,7 @@
     {
       "type": "property",
       "name": "Manchester",
-      "group": "uk-south",
+      "group": "gb",
       "price": 260,
       "rents": [
         20,
@@ -352,7 +324,7 @@
     {
       "type": "property",
       "name": "London",
-      "group": "uk-south",
+      "group": "gb",
       "price": 280,
       "rents": [
         25,
@@ -425,7 +397,7 @@
     {
       "type": "property",
       "name": "San Francisco",
-      "group": "us-coast",
+      "group": "us",
       "price": 350,
       "rents": [
         34,
@@ -444,7 +416,7 @@
     {
       "type": "property",
       "name": "New York",
-      "group": "us-coast",
+      "group": "us",
       "price": 400,
       "rents": [
         50,

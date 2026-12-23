@@ -1,3 +1,58 @@
+# Build 7.5: scaled repairs, mortgage sibling, trades reopen, log scrolls
+
+From Great's live playtest (2026-12-23, Middle East, Lighter/Jordan).
+
+- House repairs card at real Richup values (Hatem): flat $20 per house,
+  $25 per hotel (was $30/$120, which produced a $480 bill). Log breaks
+  down houses vs hotels. Debt window always opens before any bankruptcy.
+- Mortgage follows Richup (Great ruling): no property in a set can be
+  mortgaged while any property in that set has buildings. The bug was the
+  game offering the mortgage, rejecting it, and auto-bankrupting the
+  player. Now the button is disabled with the reason shown, the debt
+  window says sell buildings first (half price) then mortgage, and the
+  debtor sell-building button works off-turn. Blocked actions never
+  auto-bankrupt.
+- Trades: Trade panel lists every open trade at the table (yours and
+  other players') with a View button, so closing the View trade popup no
+  longer strands the offer. Viewer works for recipient (Confirm/Decline/
+  Negotiate), sender (Withdraw) and spectators (read-only).
+- Buy recheck: landing on an unowned tile always offers Buy while you
+  stand there, even short of cash; mortgaging/trading during the same turn
+  unlocks it live. Declining (auction/end turn) closes the offer.
+- Debt invariant: timer bankruptcy only when selling every building and
+  mortgaging everything combined still falls short; otherwise the debt
+  window extends. Never bankrupt while a legal raise-cash action remains.
+- Centre log scrolls: renders 80 lines (was 5, which fit exactly),
+  touch scrolling on phones, scroll position preserved across snapshots;
+  readers at the top stay pinned to the newest line. Exact duplicate
+  pending trade offers are refused server-side, consecutive identical log
+  lines collapse with a ×N count, the dice no longer overlap the turn/log
+  rows, and log text is high-contrast without the old fade/mask.
+- Trade list rows carry View only (Great: Accept/Decline/Counter on the
+  row was busy); answering lives inside View, spectators look only. The
+  floating trade banner hides while the trade menu is open so it never
+  covers a View button, badges are labelled incoming vs live trades, and
+  cash-only offers read "gives $75", not "gives nothing + $75".
+- Om Zakaria: landing there collects the pot and skips your next turn.
+  Prison: paying the $50 fine is that turn, no immediate roll. The pot
+  gets everything except the prison fine (taxes, cards, House repairs
+  feed it; bail leaves the game) - all Great rulings, 2026-12-23.
+- Building needs the full country (Great screenshot, Death Valley):
+  the board split each country into regional halves (Northern UK,
+  Southern Germany...), so owning Glasgow+Cambridge+Liverpool counted
+  as a full set and houses went up while London was unowned. Death
+  Valley is now one set per country (Canada 5, Germany 6, UK 6, US 5);
+  building, even-build, mortgage blocking and double rent all use the
+  whole country. Tested on every map: all-but-one city cannot build,
+  full set can (World Wonders singletons unchanged).
+- The action-sheet pull-up handle works: tap or drag up expands a
+  Table drawer (players + your properties) over the dead space, tap or
+  drag down collapses it; the side sheet handle pulls down to close.
+- Visible turn timer: with a lobby turn timer set, a small pill in the
+  dead space appears after the player on the clock has been idle 20
+  seconds, counting down the time left (urgent under 10s). Acting or
+  the turn changing hides it; timer off means no pill.
+
 # Build 7.4: prison served, flags everywhere, preview columns
 
 From Hatem's v7.3 playtest (2026-12-22 night) and Jeremy's measurements.

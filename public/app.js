@@ -187,6 +187,20 @@ function boot() {
   if (sheetX) sheetX.addEventListener('click', () => toggleSideSheet(false));
   const sheetBack = $('#sheet-backdrop');
   if (sheetBack) sheetBack.addEventListener('click', () => toggleSideSheet(false));
+  // The pull-up handle is a real control (Great, 2026-12-23): tap or drag
+  // up expands the action sheet over the dead space with players + your
+  // properties; tap or drag down collapses it. The side sheet's handle
+  // pulls down / taps to close.
+  bindSheetHandle($('#action-sheet-handle'), {
+    onTap: () => setActionSheetOpen(!S.actionSheetOpen),
+    onDragUp: () => setActionSheetOpen(true),
+    onDragDown: () => setActionSheetOpen(false)
+  });
+  bindSheetHandle($('#side-sheet-handle'), {
+    onTap: () => toggleSideSheet(false),
+    onDragUp: () => toggleSideSheet(true),
+    onDragDown: () => toggleSideSheet(false)
+  });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' && e.key !== 'Esc') return;
     const sheet = $('#side-sheet');
@@ -1278,7 +1292,20 @@ function renderTradeBanner() {
   }
   const btnSide = $('#btn-side');
   if (btnSide) btnSide.classList.toggle('has-offer', !!inc.length);
-  if (!inc.length || S.tradeBannerDismissed === inc[0].id || S.modalKind === 'trade') {
+  // Badge counts incoming offers only; the panel lists every live trade.
+  // Say so on the badge itself so the number is never read as live total.
+  if (floatBadge) {
+    floatBadge.title = inc.length + ' incoming trade offer' + (inc.length === 1 ? '' : 's') +
+      ' (' + g.trades.length + ' live trade' + (g.trades.length === 1 ? '' : 's') + ' at the table)';
+    floatBadge.setAttribute('aria-label', floatBadge.title);
+  }
+  if (btnSide) btnSide.setAttribute('aria-label',
+    'Trade — allowed any time' + (inc.length ? '. ' + inc.length + ' incoming offer' + (inc.length === 1 ? '' : 's') : ''));
+  const sheet = $('#side-sheet');
+  const sheetOpen = !!(sheet && sheet.classList.contains('open'));
+  // The banner must never cover the trade list's View buttons: while the
+  // side sheet is open the list itself is the way in, banner stands down.
+  if (!inc.length || sheetOpen || S.tradeBannerDismissed === inc[0].id || S.modalKind === 'trade') {
     banner.classList.remove('show');
     if (!inc.length) S._bannerKey = null;
     return;
@@ -1313,6 +1340,34 @@ function tickClock() {
     }
   } else if (ring && ring.dataset.base) {
     ring.textContent = '--';
+  }
+  // Visible turn timer (Great, 2026-12-23): a small pill in the dead space
+  // that only appears once the player on the clock has been idle 20
+  // seconds, counting down what is left of the lobby timer setting. The
+  // idle clock starts at the later of the deadline being set (turn/phase
+  // change) and that player's last successful action, so acting hides it
+  // again. No lobby timer, no pill - there is nothing counting down.
+  const pill = $('#turn-timer');
+  if (pill) {
+    const secs = g.settings && g.settings.turnTimer;
+    const idleSince = Math.max(g.deadlineSetAt || 0, g.lastTurnActionAt || 0);
+    const leftMs = g.deadline ? g.deadline - Date.now() : 0;
+    const idleMs = idleSince ? Date.now() - idleSince : 0;
+    const show = !!(secs > 0 && g.deadline && g.phase !== 'over' &&
+      idleMs >= 20000 && leftMs > 0);
+    pill.classList.toggle('hidden', !show);
+    if (show) {
+      const cur = g.players.find(p => p.id === g.turnPlayerId);
+      const debtor = g.debt && g.players.find(p => p.id === g.debt.playerId);
+      const who = debtor || cur;
+      const left = Math.ceil(leftMs / 1000);
+      const m = Math.floor(left / 60), sec = left % 60;
+      pill.textContent = '⏱ ' + (who ? who.name + ' · ' : '') +
+        m + ':' + (sec < 10 ? '0' : '') + sec;
+      pill.classList.toggle('urgent', left <= 10);
+      pill.setAttribute('aria-label',
+        (who ? who.name + ' has ' : '') + left + ' seconds left this turn');
+    }
   }
   const auctionClock = $('#auction-clock');
   if (auctionClock && g.auction) {
@@ -2146,6 +2201,23 @@ function renderDice() {
   box.innerHTML = dieHtml(f.d1, f.stale ? 'stale' : '') + dieHtml(f.d2, f.stale ? 'stale' : '');
 }
 
+// Consecutive identical log lines collapse into one row with a count.
+// The server history stays complete; the centre panel just stops repeating
+// itself when several similar offers/rolls land back to back.
+function collapseCenterLog(lines) {
+  const collapsed = [];
+  for (const line of lines || []) {
+    const last = collapsed[collapsed.length - 1];
+    if (last && last.text === line.text && (last.kind || '') === (line.kind || '')) {
+      last.count++;
+      last.ids.push(line.id);
+    } else {
+      collapsed.push(Object.assign({}, line, { count: 1, ids: [line.id] }));
+    }
+  }
+  return collapsed;
+}
+
 function renderCenter() {
   const snap = S.snap;
   const g = snap.game;
@@ -2199,11 +2271,18 @@ function renderCenter() {
   const boardLog = $('#center-log');
   if (boardLog) {
     // newest first, like the reference: the last thing that happened is the
-    // first thing you read, and every line about a player carries their face
-    const lines = g.log.slice(-5).reverse();
+    // first thing you read. 80 lines rendered so the log actually scrolls
+    // (v7.5: it rendered 5, which fit exactly - nothing to scroll, and every
+    // snapshot re-render reset the position anyway).
+    const lines = g.log.slice(-80).reverse();
     const newestId = lines.length ? lines[0].id : null;
     const freshId = (newestId !== null && S.lastLogId !== undefined && newestId !== S.lastLogId) ? newestId : null;
+    const unchanged = newestId !== null && newestId === S.lastLogId && boardLog.children.length;
     S.lastLogId = newestId;
+    if (unchanged) return; // keep the reader's scroll position
+    const prevTop = boardLog.scrollTop;
+    const prevHeight = boardLog.scrollHeight;
+    const atTop = prevTop < 8; // reading the latest: stay pinned to it
     // no faces in the log: it is a quiet record, not a second scoreboard
     const face = () => '';
     const cls = (l) => {
@@ -2213,10 +2292,19 @@ function renderCenter() {
       if (k === 'turn' || k === 'card') return ' strong';
       return '';
     };
-    boardLog.innerHTML = lines.length
-      ? lines.map(l => '<div class="feed-line' + cls(l) + (l.id === freshId ? ' fresh' : '') + '">' +
-          '<span class="feed-text">' + esc(l.text) + '</span></div>').join('')
+    const displayLines = collapseCenterLog(lines);
+    boardLog.innerHTML = displayLines.length
+      ? displayLines.map(l => '<div class="feed-line' + cls(l) +
+          (l.ids.indexOf(freshId) !== -1 ? ' fresh' : '') + '">' +
+          '<span class="feed-text">' + esc(l.text) + '</span>' +
+          (l.count > 1
+            ? '<span class="feed-count" aria-label="repeated ' + l.count + ' times">×' + l.count + '</span>'
+            : '') +
+          '</div>').join('')
       : '<div class="log-empty">' + (myTurn ? 'Tap the dice to roll.' : 'Waiting for the first move.') + '</div>';
+    // newest is at the top: pinned readers stay at the top, readers scrolled
+    // into history keep their place (new lines push content down by their height)
+    boardLog.scrollTop = atTop ? 0 : prevTop + (boardLog.scrollHeight - prevHeight);
   }
 
 
@@ -2267,7 +2355,7 @@ function renderActions() {
     parts.push('<button class="btn bad" data-act="bankrupt">Give up</button>');
     const incomingDebt = g.trades.filter(t => t.toId === snap.you);
     if (incomingDebt.length) parts.push('<button class="btn warn grow" data-act="openTrade">Trade offer waiting</button>');
-    parts.push('<div class="action-note">You are $' + g.debt.amount + ' short. Mortgage or sell buildings in Mine, or trade a property for cash.</div>');
+    parts.push('<div class="action-note">You are $' + g.debt.amount + ' short. Sell buildings first (half price), then mortgage, or trade a property for cash. A set with buildings cannot be mortgaged.</div>');
   } else if (g.debt) {
     const debtor = g.players.find(p => p.id === g.debt.playerId);
     parts.push('<div class="action-note">' + esc(debtor ? debtor.name : 'Someone') + ' is $' + g.debt.amount + ' short. You can trade with them now to help them out.</div>');
@@ -2288,7 +2376,7 @@ function renderActions() {
     parts.push('<button class="btn primary grow" data-act="roll">Roll the dice</button>');
   } else if (g.phase === 'buy') {
     const t = g.tiles[g.pendingBuy.tileIdx];
-    const can = me.money >= t.price;
+    const can = !!(g.pendingBuy && g.pendingBuy.affordable); // server affordability, never cached cash
     parts.push('<div class="action-note deed-note">' + esc(t.name) + ' · $' + t.price + (t.rents ? ' · rent $' + t.rents[0] : '') + '</div>');
     parts.push('<button class="btn good grow" data-act="buy"' + (can ? '' : ' disabled') + '>Buy for $' + t.price + '</button>');
     parts.push('<button class="btn" data-act="decline">' + (g.settings.auction ? 'Auction it' : 'End turn') + '</button>');
@@ -2363,6 +2451,8 @@ function renderGame() {
   renderTurnPill();
   renderActions();
   renderPanel();
+  renderActionDrawer();
+  tickClock();
   // An open tile card follows the game: building, selling or mortgaging keeps
   // it on screen and shows the new state without a close and a re-open.
   if (S.modalKind === 'tile' && S.modalTile != null) {
@@ -2411,6 +2501,9 @@ function renderPanel() {
   const badge = $('#trade-badge');
   badge.textContent = String(incoming.length);
   badge.classList.toggle('hidden', incoming.length === 0);
+  badge.title = incoming.length + ' incoming trade offer' + (incoming.length === 1 ? '' : 's') +
+    ' (' + g.trades.length + ' live trade' + (g.trades.length === 1 ? '' : 's') + ' at the table)';
+  badge.setAttribute('aria-label', badge.title);
 
   const panel = $('#panel');
   // chat: a snapshot landing mid-typing must not eat the draft, so while
@@ -2461,7 +2554,8 @@ function helpPanel(snap, g) {
       '<li><b>Airports</b> pay more for each one you own. <b>Utilities</b> charge by the dice.</li>' +
       '<li><b>Treasure</b> and <b>Surprise</b> cards can pay you, charge you, move you or send you to Prison.</li>' +
       '<li>Short of cash? Open <b>Mine</b> to mortgage or sell buildings. Still short and you are out.</li>' +
-      '<li><b>Prison</b>: roll doubles, pay the fine, or use a Pardon card. Three failed doubles tries and you get out free next turn. Doubles still give another roll.</li>' +
+      '<li><b>Prison</b>: roll doubles, pay the fine, or use a Pardon card. Paying the fine is your turn — you roll again next turn. Three failed doubles tries and you get out free next turn. Doubles still give another roll.</li>' +
+      '<li><b>Om Zakaria</b>: land there to collect the pot, and you skip your next turn.</li>' +
       '<li><b>Trade</b> any time, even on someone else\'s turn — offers pop up as a banner you can answer whenever.</li>' +
       '<li><b>Building</b> houses and hotels (and selling them) is only on <b>your own turn</b>. <b>Mortgaging</b> is any time.</li>' +
       '<li>Last player standing wins.' + (g && g.map && g.map.winCondition === 'all-properties' ? ' On World Wonders, owning <b>all seven wonders</b> wins immediately.' : '') + '</li>' +
@@ -2524,29 +2618,42 @@ function tradePanel(snap, g) {
     const p = snap.players.find(x => x.id === id);
     return p ? p.name : '?';
   };
-  const cardPart = n => n ? ' + 1 Pardon card' : '';
+  const sideText = (props, cash, cards) => {
+    const parts = props.map(i => g.tiles[i].name);
+    if (cash) parts.push('$' + cash);
+    if (cards) parts.push('1 Pardon card');
+    return parts.length ? esc(parts.join(' + ')) : 'nothing';
+  };
   const termsHtml = t => {
-    const give = t.giveProps.map(i => g.tiles[i].name);
-    const want = t.wantProps.map(i => g.tiles[i].name);
     return '<div class="sub" style="line-height:1.5">' +
-      '<b>' + esc(nameOf(t.fromId)) + '</b> gives ' + (give.length ? esc(give.join(', ')) : 'nothing') + (t.giveCash ? ' + $' + t.giveCash : '') + cardPart(t.giveCards) + '<br>' +
-      '<b>' + esc(nameOf(t.toId)) + '</b> gives ' + (want.length ? esc(want.join(', ')) : 'nothing') + (t.wantCash ? ' + $' + t.wantCash : '') + cardPart(t.wantCards) +
+      '<b>' + esc(nameOf(t.fromId)) + '</b> gives ' + sideText(t.giveProps, t.giveCash, t.giveCards) + '<br>' +
+      '<b>' + esc(nameOf(t.toId)) + '</b> gives ' + sideText(t.wantProps, t.wantCash, t.wantCards) +
       '</div>';
   };
 
   let html = '';
+  // Every open trade at the table is listed and reopenable (v7.5): closing
+  // the View trade popup used to strand the offer with no way back in.
+  // List rows carry View only (Great, 2026-12-23) - Accept/Decline/Counter
+  // on the row was busy. Answering happens inside View: the recipient can
+  // interact, the sender can withdraw, a spectator just looks.
   g.trades.filter(t => t.toId === snap.you).forEach(t => {
     html += '<div class="trade-col" style="border-color:var(--accent)"><h4>Offer from ' + esc(nameOf(t.fromId)) + '</h4>' +
       termsHtml(t) +
       '<div class="trade-actions" style="margin-top:10px">' +
-      '<button class="btn good small" data-trade-accept="' + t.id + '">Accept</button>' +
-      '<button class="btn bad small" data-trade-decline="' + t.id + '">Decline</button>' +
-      '<button class="btn small" data-trade-counter="' + t.id + '">Counter</button>' +
+      '<button class="btn small" data-trade-view="' + t.id + '">View</button>' +
       '</div></div>';
   });
   g.trades.filter(t => t.fromId === snap.you).forEach(t => {
     html += '<div class="trade-col"><h4>Waiting on ' + esc(nameOf(t.toId)) + '</h4>' + termsHtml(t) +
-      '<div class="trade-actions" style="margin-top:10px"><button class="btn bad small" data-trade-cancel="' + t.id + '">Withdraw</button></div></div>';
+      '<div class="trade-actions" style="margin-top:10px">' +
+      '<button class="btn small" data-trade-view="' + t.id + '">View</button>' +
+      '</div></div>';
+  });
+  g.trades.filter(t => t.fromId !== snap.you && t.toId !== snap.you).forEach(t => {
+    html += '<div class="trade-col"><h4>' + esc(nameOf(t.fromId)) + ' → ' + esc(nameOf(t.toId)) + '</h4>' + termsHtml(t) +
+      '<div class="trade-actions" style="margin-top:10px">' +
+      '<button class="btn small" data-trade-view="' + t.id + '">View</button></div></div>';
   });
 
   const others = g.players.filter(p => p.id !== snap.you && !p.bankrupt);
@@ -2710,8 +2817,10 @@ function openTradeView(tradeId) {
   const t = g.trades.find(x => x.id === tradeId);
   if (!t) return;
   const other = g.players.find(p => p.id === t.fromId);
-  const me = g.players.find(p => p.id === snap.you);
-  if (!other || !me) return;
+  const recipient = g.players.find(p => p.id === t.toId);
+  if (!other || !recipient) return;
+  const mine = t.toId === snap.you;      // I answer it
+  const sentByMe = t.fromId === snap.you; // I can withdraw it
   const arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h13l-3-3M20 15H7l3 3" ' +
     'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const html =
@@ -2720,9 +2829,9 @@ function openTradeView(tradeId) {
     '<div class="trade-grid">' +
       tradeSide(g, 'give', other, t.giveProps.map(i => g.tiles[i]), t.giveCash || 0, [], t.giveCards || 0, 'view') +
       '<div class="trade-mid">' + arrow + '</div>' +
-      tradeSide(g, 'want', me, t.wantProps.map(i => g.tiles[i]), t.wantCash || 0, [], t.wantCards || 0, 'view') +
+      tradeSide(g, 'want', recipient, t.wantProps.map(i => g.tiles[i]), t.wantCash || 0, [], t.wantCards || 0, 'view') +
     '</div>' +
-    '<div class="trade-answer">' +
+    (mine ? '<div class="trade-answer">' +
       '<button class="btn good" data-answer="accept">' +
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
         'Confirm</button>' +
@@ -2732,7 +2841,10 @@ function openTradeView(tradeId) {
     '</div>' +
     '<button class="btn negotiate" data-answer="counter">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19l-4 1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>' +
-      'Negotiate</button>';
+      'Negotiate</button>'
+    : sentByMe
+      ? '<div class="trade-answer"><button class="btn bad" data-answer="withdraw">Withdraw offer</button></div>'
+      : '<div class="action-note" style="text-align:center;margin-top:12px">Waiting on ' + esc(recipient.name) + ' to answer.</div>');
   openModal('trade', html);
   const card = $('#modal-card');
   card.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => closeModal(); });
@@ -2750,7 +2862,8 @@ function openTradeView(tradeId) {
         return;
       }
       closeModal();
-      post('game', { action: 'tradeRespond', payload: { tradeId: t.id, action: a } });
+      if (a === 'withdraw') post('game', { action: 'tradeCancel', payload: { tradeId: t.id } });
+      else post('game', { action: 'tradeRespond', payload: { tradeId: t.id, action: a } });
     };
   });
 }
@@ -2982,29 +3095,9 @@ function bindPanel(panel) {
     };
   });
 
-  panel.querySelectorAll('[data-trade-accept]').forEach(el => {
-    el.onclick = () => post('game', { action: 'tradeRespond', payload: { tradeId: el.dataset.tradeAccept, action: 'accept' } });
-  });
-  panel.querySelectorAll('[data-trade-decline]').forEach(el => {
-    el.onclick = () => post('game', { action: 'tradeRespond', payload: { tradeId: el.dataset.tradeDecline, action: 'decline' } });
-  });
-  panel.querySelectorAll('[data-trade-cancel]').forEach(el => {
-    el.onclick = () => post('game', { action: 'tradeCancel', payload: { tradeId: el.dataset.tradeCancel } });
-  });
-  panel.querySelectorAll('[data-trade-counter]').forEach(el => {
-    el.onclick = () => {
-      const t = g.trades.find(x => x.id === el.dataset.tradeCounter);
-      if (!t) return;
-      openTradeBuilder(t.fromId, {
-        giveProps: t.wantProps.slice(),
-        wantProps: t.giveProps.slice(),
-        giveCash: t.wantCash,
-        wantCash: t.giveCash,
-        giveCards: t.wantCards || 0,
-        wantCards: t.giveCards || 0,
-        counterOf: t.id
-      });
-    };
+  // View only on list rows; answering lives inside openTradeView.
+  panel.querySelectorAll('[data-trade-view]').forEach(el => {
+    el.onclick = () => openTradeView(el.dataset.tradeView);
   });
 }
 
@@ -3126,7 +3219,7 @@ function openTile(i) {
     rows = '<div class="kv"><span>Collect</span><b>$' + t.amount + '</b></div>';
   } else if (t.type === 'vacation') {
     rows = '<div class="kv"><span>Pot</span><b>$' + (g.pot || 0) + '</b></div>' +
-      '<div class="action-note">Land here and Om Zakaria pays out the pot.</div>';
+      '<div class="action-note">Land here and Om Zakaria pays out the pot. You skip your next turn.</div>';
   }
 
   let actions = '';
@@ -3136,8 +3229,12 @@ function openTile(i) {
     const fullSet = set.length && set.every(x => x.owner === snap.you);
     const canBuild = t.type === 'property' && fullSet && !set.some(x => x.mortgaged) && t.houses < 5;
     if (t.type === 'property') {
-      // building and selling buildings: your turn only (mortgage is anytime)
-      actions += '<button class="btn" data-act="sellHouse" data-tile="' + t.i + '"' + (t.houses > 0 && myTurn ? '' : ' disabled') +
+      // building: your turn only. Selling buildings: your turn, or any time
+      // you are the debtor raising cash (server allows it; the button used
+      // to stay disabled off-turn and strand debtors - v7.5).
+      const amDebtor = (g.debt && g.debt.playerId === snap.you) ||
+        (g.debtQueue || []).some(d => d.playerId === snap.you);
+      actions += '<button class="btn" data-act="sellHouse" data-tile="' + t.i + '"' + (t.houses > 0 && (myTurn || amDebtor) ? '' : ' disabled') +
         ' title="Sell one building">Sell building · +$' + Math.floor(t.houseCost / 2) + '</button>';
       const canPayHouse = me.money >= t.houseCost;
       actions += '<button class="btn ' + (canBuild && canPayHouse && myTurn ? 'good' : '') + '" data-act="build" data-tile="' + t.i + '"' +
@@ -3145,8 +3242,9 @@ function openTile(i) {
         (t.houses === 4 ? 'Build hotel' : 'Build house') + ' · $' + t.houseCost + '</button>';
       if (!myTurn && (canBuild || t.houses > 0)) {
         actions += '<div class="action-note build-hint">Build on your turn</div>';
-      } else if (!fullSet && t.houses === 0) {
-        actions += '<div class="action-note build-hint">Own the whole set to build</div>';
+      } else if (!fullSet) {
+        actions += '<div class="action-note build-hint">Own every city in ' +
+          esc((g.groups[t.group] || {}).name || 'the set') + ' to build</div>';
       }
     }
     if (g.settings.mortgage) {
@@ -3155,7 +3253,14 @@ function openTile(i) {
         actions += '<button class="btn warn" data-act="unmortgage" data-tile="' + t.i + '"' + (me.money >= cost ? '' : ' disabled') + '>Lift mortgage · $' + cost + '</button>';
 
       } else {
-        actions += '<button class="btn warn" data-act="mortgage" data-tile="' + t.i + '"' + (t.houses === 0 ? '' : ' disabled') + '>Mortgage · +$' + t.mortgage + '</button>';
+        // Richup rule: any buildings in the set block every mortgage in it.
+        // Never offer a mortgage the server will reject (v7.5) - disable it
+        // with the reason, sell buildings first.
+        const setBuilt = set.some(x => x.houses > 0);
+        actions += '<button class="btn warn" data-act="mortgage" data-tile="' + t.i + '"' + (!setBuilt ? '' : ' disabled') + '>Mortgage · +$' + t.mortgage + '</button>';
+        if (t.houses > 0) actions += '<div class="action-note build-hint">Sell the buildings on ' + esc(t.name) + ' before mortgaging it</div>';
+        else if (setBuilt) actions += '<div class="action-note build-hint">Cannot mortgage ' + esc(t.name) + ' while ' +
+          esc((g.groups[t.group] || {}).name || 'the set') + ' has buildings. Sell them first.</div>';
       }
     }
   }
@@ -3262,6 +3367,67 @@ function showGameOver() {
       : '<div class="empty">Waiting for the host to set up another game.</div>'));
 }
 
+/* Drag/tap on a sheet handle. A short press is a tap; moving 24px or more
+   vertically is a pull in that direction. Pointer events cover touch and
+   mouse; the handle is a <button>, so keyboard Enter/Space fire click,
+   which we treat as the tap when no pointer drag preceded it. */
+function bindSheetHandle(el, handlers) {
+  if (!el) return;
+  let startY = null;
+  let dragged = false;
+  el.addEventListener('pointerdown', e => {
+    startY = e.clientY;
+    dragged = false;
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  el.addEventListener('pointermove', e => {
+    if (startY == null) return;
+    const dy = e.clientY - startY;
+    if (Math.abs(dy) < 24) return;
+    dragged = true;
+    startY = null;
+    if (dy < 0) handlers.onDragUp(); else handlers.onDragDown();
+  });
+  el.addEventListener('pointerup', () => {
+    if (startY != null && !dragged) handlers.onTap();
+    startY = null;
+    // swallow the click that follows a handled pointer tap/drag
+    el.dataset.handledAt = String(Date.now());
+  });
+  el.addEventListener('pointercancel', () => { startY = null; });
+  el.addEventListener('click', () => {
+    if (Date.now() - Number(el.dataset.handledAt || 0) < 400) return;
+    handlers.onTap();
+  });
+}
+
+function setActionSheetOpen(open) {
+  S.actionSheetOpen = !!open;
+  const sheet = $('#action-sheet');
+  const drawer = $('#action-sheet-drawer');
+  const handle = $('#action-sheet-handle');
+  if (sheet) sheet.classList.toggle('expanded', S.actionSheetOpen);
+  if (drawer) drawer.hidden = !S.actionSheetOpen;
+  if (handle) {
+    handle.setAttribute('aria-expanded', S.actionSheetOpen ? 'true' : 'false');
+    handle.setAttribute('aria-label', S.actionSheetOpen
+      ? 'Pull down to close players and properties'
+      : 'Pull up for players and your properties');
+  }
+  if (S.actionSheetOpen) renderActionDrawer();
+}
+
+function renderActionDrawer() {
+  const content = $('#action-sheet-content');
+  if (!content || !S.actionSheetOpen || !S.snap || !S.snap.game) return;
+  const keep = content.scrollTop;
+  content.innerHTML =
+    '<h4 class="drawer-sub">Players</h4>' + playersPanel(S.snap, S.snap.game) +
+    '<h4 class="drawer-sub">Your properties</h4>' + propsPanel(S.snap, S.snap.game);
+  bindPanel(content);
+  content.scrollTop = keep;
+}
+
 function toggleSideSheet(force) {
   const el = $('#side-sheet');
   if (!el) return;
@@ -3271,6 +3437,7 @@ function toggleSideSheet(force) {
   const back = $('#sheet-backdrop');
   if (back) back.classList.toggle('show', open);
   if (open) renderGame();
+  renderTradeBanner();
   placeToast();
 }
 

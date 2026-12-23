@@ -2,7 +2,7 @@
   "id": "world-wonders",
   "name": "World Wonders",
   "icon": "temple",
-  "tagline": "12 squares · 7 wonders",
+  "tagline": "12 squares \u00b7 7 wonders",
   "pricingNote": "Quick game: $3,500 start buys any one wonder.",
   "currency": "$",
   "goSalary": 1000,
@@ -275,11 +275,11 @@
         }
       },
       {
-        "text": "Property renovations: pay $75 per house and $300 per hotel.",
+        "text": "House repairs: pay $20 per house and $25 per hotel.",
         "effect": {
           "kind": "repairs",
-          "perHouse": 75,
-          "perHotel": 300
+          "perHouse": 20,
+          "perHotel": 25
         }
       },
       {

@@ -76,8 +76,9 @@ p0.jail = true; p0.jailTurns = 1; p0.pos = 10;
 jailTurn(g);
 const cashBefore = p0.money;
 r = A.applyAction(g, 'p0', 'payJail', {});
-check('pay exit works and costs the fine', r.ok && p0.jail === false &&
-  p0.money === cashBefore - g.jailFine && g.phase === 'roll',
+// Great (2026-12-23): paying the fine is that turn, no immediate roll.
+check('pay exit works, costs the fine, ends the turn', r.ok && p0.jail === false &&
+  p0.money === cashBefore - g.jailFine && g.phase === 'end',
   r.error || ('money=' + p0.money + ' phase=' + g.phase));
 
 Math.random = realRandom;

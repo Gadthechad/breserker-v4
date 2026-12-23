@@ -74,9 +74,12 @@ for (const entry of list) {
 console.log('\nBig boards keep the original composition');
 for (const id of ['world', 'middle-east', 'death-valley']) {
   const s = Maps.get(id).stats;
-  check(id + ': 22 cities, 4 airports, 2 companies, 3+3 cards, 2 taxes, 8 sets',
+  // Death Valley is 4 countries: one set per country, not regional halves -
+  // building needs every city in the country (Great, 2026-12-23).
+  const sets = id === 'death-valley' ? 4 : 8;
+  check(id + ': 22 cities, 4 airports, 2 companies, 3+3 cards, 2 taxes, ' + sets + ' sets',
     s.cities === 22 && s.airports === 4 && s.utilities === 2 &&
-    s.treasure === 3 && s.surprise === 3 && s.taxes === 2 && s.groups === 8, s);
+    s.treasure === 3 && s.surprise === 3 && s.taxes === 2 && s.groups === sets, s);
 }
 
 console.log('\nMiddle East: Egypt is the crown');

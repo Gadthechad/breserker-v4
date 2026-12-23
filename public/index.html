@@ -144,7 +144,9 @@
       </div>
     </div>
 
-    <div class="sheet-gap"></div>
+    <div class="sheet-gap">
+      <div class="turn-timer hidden" id="turn-timer" role="timer" aria-live="off"></div>
+    </div>
 
       <div class="trade-banner" id="trade-banner" role="status"></div>
 
@@ -165,7 +167,13 @@
       </div>
 
     <div class="sheet" id="action-sheet">
-      <div class="sheet-handle"></div>
+      <button type="button" class="sheet-handle" id="action-sheet-handle"
+        aria-expanded="false" aria-controls="action-sheet-drawer"
+        aria-label="Pull up for players and your properties"><span></span></button>
+      <div class="action-sheet-drawer" id="action-sheet-drawer" hidden>
+        <div class="drawer-head"><b>Table</b><span>Players · your properties</span></div>
+        <div class="drawer-content" id="action-sheet-content"></div>
+      </div>
       <div class="action-bar" id="action-bar"></div>
     </div>
 
@@ -174,7 +182,8 @@
     <div class="sheet-backdrop" id="sheet-backdrop"></div>
 
     <div class="side-sheet" id="side-sheet" aria-hidden="true">
-      <div class="sheet-handle"></div>
+      <button type="button" class="sheet-handle" id="side-sheet-handle"
+        aria-label="Pull down to close panel"><span></span></button>
       <nav class="tabs" id="tabs">
         <button data-tab="players" class="active">Players</button>
         <button data-tab="props">Mine</button>

@@ -25,7 +25,7 @@ number can be dropped in without hunting.
 | Start payouts | pass Start 200, land on Start 300, card to Start 500 | `goSalary` / `goLanding` in `maps/*.json`, card in `lib/deck.js` |
 | Decks | fixed order, no shuffle, loops; Treasure 17, Surprise 6 and open to additions | `lib/deck.js`, draw in `lib/play.js` |
 | Building | whole country set first, then 4 houses, then a hotel | `lib/actions.js` `doBuild` |
-| Prison | entered by three doubles, by the Go to Prison square, or by a card; bail 50; without the cash you keep rolling until you roll doubles, then you leave and take your turn | `lib/actions.js` `doJailRoll` / `doPayJail` |
+| Prison | entered by three doubles, by the Go to Prison square, or by a card; bail 50; up to three doubles tries, and failing the third still gets you out free next turn (Great's rule, 2026-12-23) | `lib/actions.js` `doJailRoll` / `doPayJail` |
 | Being sent to Prison or to Vacation | skips that player's turn | `lib/play.js` `landOn` / card handler |
 | Airport rents | 25 / 50 / 100 / 200, by how many of the four you own; airports cannot be built on | `lib/play.js`, `AIRPORT_RENT` |
 | Utility rents | 4x the dice with one, 10x with both; utilities cannot be built on | `lib/play.js`, `rentFor` |
@@ -49,4 +49,4 @@ number can be dropped in without hunting.
 | Mortgage rate | 50% of price, lift for 110% | `lib/actions.js`, `doMortgage` / `doUnmortgage` |
 | Jail fines feed the Vacation pot | confirmed only for taxes; the 50 bail also goes to the pot. No published source says either way | `lib/actions.js`, `doPayJail` |
 | Vacation pot: how it is collected | landing on the Vacation square takes the whole pot and empties it. No published source found; the community pages only confirm that the square accumulates money and shows the total | `lib/play.js` `landOn` |
-| Prison: three failed escape rolls | **A deliberate difference, not an oversight.** The published rules (SolitaireParadise) force the fine after three failed attempts and then move the player. This build lets a player keep rolling until doubles with no forced fine, because that is the rule the owner asked for. Do not "fix" it without asking him | `lib/actions.js` `doJailRoll` |
+| Prison: three failed escape rolls | **A deliberate difference, not an oversight.** The published rules (SolitaireParadise) force the fine after three failed attempts and then move the player. Great's rule (2026-12-23): three skipped turns is punishment enough, so the third failed try releases the player free for the next turn, no forced fine. Do not "fix" it without asking him | `lib/actions.js` `doJailRoll` |

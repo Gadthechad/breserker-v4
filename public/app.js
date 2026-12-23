@@ -983,6 +983,7 @@ function renderMapPicker() {
   wrap.querySelectorAll('[data-map-preview]').forEach(b => {
     b.onclick = () => openMapPreview(b.dataset.mapPreview);
   });
+  requestAnimationFrame(fitPreviewNames);
 }
 
 function openMapPreview(mapId) {
@@ -1007,6 +1008,8 @@ function openMapPreview(mapId) {
         ? '<button class="btn primary" data-map-select="' + esc(m.id) + '">Select this board</button>'
         : '<button class="btn" data-close="1">The host picks the board</button>') +
     '</div>');
+  requestAnimationFrame(fitPreviewNames);
+  setTimeout(fitPreviewNames, 380); // after the sheet settles / fonts land
 }
 
 function renderSettings() {
@@ -1668,6 +1671,30 @@ function fitTileNames() {
     fitRetries += 1;
     requestAnimationFrame(fitTileNames);
   }
+}
+
+/* Preview names: shrink until the whole name fits its box (side names run
+   vertically and may wrap to a second column). Never truncated - the
+   v7.3 preview clipped side names and the jail lane rendered giant. */
+function fitPreviewNames() {
+  document.querySelectorAll('.pv-board:not(.small-board) .pv-name').forEach(el => {
+    if (!el.clientWidth || !el.clientHeight) return;
+    el.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(el).fontSize) || 7;
+    let guard = 0;
+    const over = () => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const r = range.getBoundingClientRect();
+      return r.width > el.clientWidth + 0.2 || r.height > el.clientHeight + 0.2 ||
+        el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+    };
+    while (over() && size > 3.6 && guard < 40) {
+      size *= 0.93;
+      el.style.fontSize = size.toFixed(2) + 'px';
+      guard += 1;
+    }
+  });
 }
 
 function faceHtml(p, cls) {
@@ -2434,7 +2461,7 @@ function helpPanel(snap, g) {
       '<li><b>Airports</b> pay more for each one you own. <b>Utilities</b> charge by the dice.</li>' +
       '<li><b>Treasure</b> and <b>Surprise</b> cards can pay you, charge you, move you or send you to Prison.</li>' +
       '<li>Short of cash? Open <b>Mine</b> to mortgage or sell buildings. Still short and you are out.</li>' +
-      '<li><b>Prison</b>: roll doubles, pay the fine, or use a Pardon card. Doubles still give another roll.</li>' +
+      '<li><b>Prison</b>: roll doubles, pay the fine, or use a Pardon card. Three failed doubles tries and you get out free next turn. Doubles still give another roll.</li>' +
       '<li><b>Trade</b> any time, even on someone else\'s turn — offers pop up as a banner you can answer whenever.</li>' +
       '<li><b>Building</b> houses and hotels (and selling them) is only on <b>your own turn</b>. <b>Mortgaging</b> is any time.</li>' +
       '<li>Last player standing wins.' + (g && g.map && g.map.winCondition === 'all-properties' ? ' On World Wonders, owning <b>all seven wonders</b> wins immediately.' : '') + '</li>' +

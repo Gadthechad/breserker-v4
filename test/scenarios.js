@@ -211,17 +211,18 @@ console.log('\nJail');
   ok('paying the fine frees you', r.ok && !p.jail && p.money === fee - 50, { r, money: p.money, phase: g.phase });
 }
 {
-  // Confirmed rule: no forced fine. Without doubles you stay in Prison and
-  // keep rolling each turn; only bail or a double gets you out.
+  // Great's rule (2026-12-23): three doubles tries, third failure still
+  // gets you out free next turn - no forced fine.
   const g = mkGame();
   const p = C.getPlayer(g, 'a');
-  p.jail = true; p.jailTurns = 5; g.phase = 'jail';
+  p.jail = true; p.jailTurns = 2; g.phase = 'jail';
   const cash = p.money;
-  const restore = dice([0, 0.5]);   // 1 + 4, no doubles
+  const restore = dice([0, 0.5]);   // 1 + 4, no doubles: third failed try
   A.applyAction(g, 'a', 'roll', {});
   restore();
-  ok('no doubles keeps you in Prison, no fine taken',
-    p.jail === true && p.money === cash, { jail: p.jail, money: p.money, turns: p.jailTurns });
+  ok('third failed try gets you out, no fine taken',
+    p.jail === false && p.money === cash && g.phase === 'end',
+    { jail: p.jail, money: p.money, turns: p.jailTurns, phase: g.phase });
 }
 {
   // A player who cannot pay the 50 keeps rolling; doubles then release them.

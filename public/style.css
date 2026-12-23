@@ -3865,3 +3865,153 @@ html, body { overflow-x: clip; }
 .pv-board.small-board .pv-i3 .pv-ico { width: clamp(10px, 5cqw, 17px); height: clamp(10px, 5cqw, 17px); }
 .pv-board.small-board .pv-i3 .pv-name { flex: none; overflow: visible; }
 .pv-board.small-board .pv-i3 .pv-ico { flex: none; }
+
+/* =====================================================================
+   v7.4: Wonders flag treatment on every map + standard-map Preview fix.
+   Flag coin straddles the centre of the inner edge, preview and in-game,
+   built tiles included (buildings shift along the edge instead).
+   Preview side columns were broken: names shared flex flow with the flag
+   and truncated, and the jail "Passing by" lane had no standard-board
+   styling at all, so it rendered giant and clipped. Preview names are
+   now absolutely placed like in-game tiles and shrunk to fit by
+   fitPreviewNames() in app.js - full names, never truncated.
+   ===================================================================== */
+/* standard boards: flag straddles inner edge like Wonders (was wholly inside) */
+.board:not(.small-board) .tile .tflag {
+  width: clamp(13px, 4cqw, 18px); height: clamp(13px, 4cqw, 18px);
+  border: 1.5px solid rgba(255,255,255,.75);
+  box-shadow: 0 1px 5px rgba(0,0,0,.55); z-index: 5;
+}
+.board:not(.small-board) .tile.edge-top .tflag { left: 50%; bottom: -7px; top: auto; transform: translateX(-50%); }
+.board:not(.small-board) .tile.edge-bottom .tflag { left: 50%; top: -7px; bottom: auto; transform: translateX(-50%); }
+.board:not(.small-board) .tile.edge-left .tflag { top: 50%; right: -7px; left: auto; transform: translateY(-50%); }
+.board:not(.small-board) .tile.edge-right .tflag { top: 50%; left: -7px; right: auto; transform: translateY(-50%); }
+.board:not(.small-board) .tile { z-index: 2; }
+.board:not(.small-board) .board-center { z-index: 1; }
+.tile.has-houses.edge-top .tflag { left: 50%; transform: translateX(-50%); }
+.tile.has-houses.edge-bottom .tflag { left: 50%; transform: translateX(-50%); }
+.tile.has-houses.edge-left .tflag { top: 50%; transform: translateY(-50%); }
+.tile.has-houses.edge-right .tflag { top: 50%; transform: translateY(-50%); }
+.tile.has-houses.edge-top .houses { left: 1px; transform: none; }
+.tile.has-houses.edge-bottom .houses { left: 1px; transform: none; }
+.tile.has-houses.edge-left .houses { top: 3px; transform: rotate(90deg); }
+.tile.has-houses.edge-right .houses { top: 3px; transform: rotate(-90deg); }
+.tile.has-houses.edge-left .houses.hotel-wrap,
+.tile.has-houses.edge-right .houses.hotel-wrap { top: 1px; transform: none; }
+
+.pv-board:not(.small-board) .pv-tile { overflow: visible; z-index: 2; }
+.pv-board:not(.small-board) .pv-centre { position: relative; z-index: 1; }
+.pv-board:not(.small-board) .pv-flag {
+  position: absolute; z-index: 5;
+  width: clamp(10px, 3.8cqw, 17px); height: clamp(10px, 3.8cqw, 17px);
+  border: 1.5px solid rgba(255,255,255,.75);
+  box-shadow: 0 1px 5px rgba(0,0,0,.55);
+}
+.pv-board:not(.small-board) .pv-tile.edge-top .pv-flag { left: 50%; bottom: -7px; transform: translateX(-50%); }
+.pv-board:not(.small-board) .pv-tile.edge-bottom .pv-flag { left: 50%; top: -7px; transform: translateX(-50%); }
+.pv-board:not(.small-board) .pv-tile.edge-left .pv-flag { right: -7px; top: 50%; transform: translateY(-50%); }
+.pv-board:not(.small-board) .pv-tile.edge-right .pv-flag { left: -7px; top: 50%; transform: translateY(-50%); }
+.pv-board:not(.small-board) .pv-ico {
+  position: absolute; z-index: 3;
+  width: clamp(10px, 4cqw, 18px); height: clamp(10px, 4cqw, 18px);
+}
+.pv-board:not(.small-board) .pv-tile.edge-top .pv-ico { left: 50%; bottom: 1px; transform: translateX(-50%); }
+.pv-board:not(.small-board) .pv-tile.edge-bottom .pv-ico { left: 50%; top: 1px; transform: translateX(-50%); }
+.pv-board:not(.small-board) .pv-tile.edge-left .pv-ico { right: 1px; top: 50%; transform: translateY(-50%); }
+.pv-board:not(.small-board) .pv-tile.edge-right .pv-ico { left: 1px; top: 50%; transform: translateY(-50%); }
+.pv-board:not(.small-board) .pv-tile.corner .pv-ico {
+  position: static; transform: none;
+  width: clamp(11px, 4.6cqw, 20px); height: clamp(11px, 4.6cqw, 20px);
+}
+.pv-board:not(.small-board) .pv-tile:not(.corner) .pv-name {
+  position: absolute; z-index: 3; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  text-align: center; white-space: normal;
+}
+.pv-board:not(.small-board) .pv-tile.edge-top .pv-name { left: 0; right: 0; top: 13px; bottom: 8px; }
+.pv-board:not(.small-board) .pv-tile.edge-bottom .pv-name { left: 0; right: 0; bottom: 13px; top: 8px; }
+.pv-board:not(.small-board) .pv-tile.edge-left .pv-name { top: 0; bottom: 0; left: 12px; right: 8px; }
+.pv-board:not(.small-board) .pv-tile.edge-right .pv-name { top: 0; bottom: 0; right: 12px; left: 8px; }
+/* kind tiles: icon owns the inner strip, name yields like in-game */
+.pv-board:not(.small-board) .pv-tile.k-airport.edge-top .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-utility.edge-top .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-tax.edge-top .pv-name { bottom: 17px; }
+.pv-board:not(.small-board) .pv-tile.k-airport.edge-bottom .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-utility.edge-bottom .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-tax.edge-bottom .pv-name { top: 17px; }
+.pv-board:not(.small-board) .pv-tile.k-airport.edge-left .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-utility.edge-left .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-tax.edge-left .pv-name { right: 17px; }
+.pv-board:not(.small-board) .pv-tile.k-airport.edge-right .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-utility.edge-right .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-tax.edge-right .pv-name { left: 17px; }
+.pv-board:not(.small-board) .pv-tile.k-treasure.edge-top .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-surprise.edge-top .pv-name { top: 2px; bottom: 17px; }
+.pv-board:not(.small-board) .pv-tile.k-treasure.edge-bottom .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-surprise.edge-bottom .pv-name { bottom: 2px; top: 17px; }
+.pv-board:not(.small-board) .pv-tile.k-treasure.edge-left .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-surprise.edge-left .pv-name { left: 2px; right: 17px; }
+.pv-board:not(.small-board) .pv-tile.k-treasure.edge-right .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-surprise.edge-right .pv-name { right: 2px; left: 17px; }
+/* corners: lane strip + label + icon, all inside the corner box */
+.pv-board:not(.small-board) .pv-lane {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 3;
+  font-size: clamp(4px, 1.6cqw, 7.5px); font-weight: 600;
+  color: rgba(255,255,255,.65); text-align: center;
+  padding: 2px 0; letter-spacing: .2px; white-space: nowrap;
+  background: rgba(255,255,255,.07); border-radius: 4px 4px 0 0;
+}
+.pv-board:not(.small-board) .pv-tile.corner { padding: 3px 1px; gap: 1px; overflow: hidden; }
+.pv-board:not(.small-board) .pv-tile.corner.k-jail { padding-top: 13px; }
+.pv-board:not(.small-board) .pv-tile.corner .pv-name {
+  max-width: 100%; overflow: hidden; text-align: center;
+  font-size: clamp(4.5px, 2cqw, 9.5px); line-height: 1.05;
+}
+.pv-board:not(.small-board) .pv-tile .houses { z-index: 6; }
+.pv-board:not(.small-board) .pv-tile.edge-top .houses { left: 1px; bottom: -5px; }
+.pv-board:not(.small-board) .pv-tile.edge-bottom .houses { left: 1px; top: -5px; }
+.pv-board:not(.small-board) .pv-tile.edge-left .houses { right: -5px; top: 1px; }
+.pv-board:not(.small-board) .pv-tile.edge-right .houses { left: -5px; top: 1px; }
+.pv-board:not(.small-board) .pv-tile.k-airport.edge-left .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-utility.edge-left .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-tax.edge-left .pv-name { left: 11px; right: 16px; }
+.pv-board:not(.small-board) .pv-tile.k-airport.edge-right .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-utility.edge-right .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-tax.edge-right .pv-name { right: 11px; left: 16px; }
+.pv-board:not(.small-board) .pv-tile.k-airport.edge-top .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-utility.edge-top .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-tax.edge-top .pv-name { top: 15px; }
+.pv-board:not(.small-board) .pv-tile.k-airport.edge-bottom .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-utility.edge-bottom .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-tax.edge-bottom .pv-name { bottom: 15px; }
+.pv-board:not(.small-board) .pv-tile.corner .pv-name,
+.pv-board:not(.small-board) .pv-tile.corner .pv-ico { flex: none; }
+.pv-board:not(.small-board) .pv-tile.corner.k-jail .pv-ico {
+  width: clamp(10px, 3.8cqw, 16px); height: clamp(10px, 3.8cqw, 16px);
+}
+.pv-board:not(.small-board) .pv-tile.k-airport.edge-top .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-utility.edge-top .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-tax.edge-top .pv-name { top: 12px; bottom: 12px; }
+.pv-board:not(.small-board) .pv-tile.k-airport.edge-bottom .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-utility.edge-bottom .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-tax.edge-bottom .pv-name { bottom: 12px; top: 12px; }
+/* Jeremy's measurements (2026-12-23): preview side tile 33.7x25px at 360,
+   rotated price pill eats ~20px of run, names clip. Drop the price pill
+   on side tiles in the lobby preview only - flag + full name win the
+   space; top/bottom keep prices, in-game board untouched. */
+.pv-board:not(.small-board) .pv-tile.edge-left .pv-price,
+.pv-board:not(.small-board) .pv-tile.edge-right .pv-price { display: none; }
+.pv-board:not(.small-board) .pv-tile.edge-left .pv-name { left: 2px; right: 8px; }
+.pv-board:not(.small-board) .pv-tile.edge-right .pv-name { right: 2px; left: 8px; }
+.pv-board:not(.small-board) .pv-tile.k-airport.edge-left .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-utility.edge-left .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-tax.edge-left .pv-name { left: 2px; right: 16px; }
+.pv-board:not(.small-board) .pv-tile.k-airport.edge-right .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-utility.edge-right .pv-name,
+.pv-board:not(.small-board) .pv-tile.k-tax.edge-right .pv-name { right: 2px; left: 16px; }
+/* corner lane/label scale with the board, label keeps real height */
+.pv-board:not(.small-board) .pv-lane { font-size: clamp(3.5px, 1.45cqw, 7px); }
+.pv-board:not(.small-board) .pv-tile.corner .pv-name {
+  font-size: clamp(4px, 1.85cqw, 9px); min-height: 1.05em;
+}
+.board:not(.small-board) .tile { overflow: visible; }

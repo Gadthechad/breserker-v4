@@ -1,3 +1,23 @@
+# Build 7.4: prison served, flags everywhere, preview columns
+
+From Hatem's v7.3 playtest (2026-12-22 night) and Jeremy's measurements.
+
+- Prison: three doubles tries, and failing the third still gets you out
+  free for the next turn - three skipped turns is punishment enough, no
+  forced fine. Doubles exit (no extra roll), pay exit and Pardon unchanged;
+  normal doubles still earn another roll (test/v74.js).
+- Flags: the World Wonders treatment on every map - flag coin straddling
+  the centre of the inner edge, preview and in-game, built tiles included
+  (buildings shift along the edge). Owned-tile owner block and price-pill
+  removal untouched.
+- Lobby Preview (standard maps): side columns fixed. Names are placed like
+  in-game tiles and shrink to fit, never truncated; the jail "Passing by"
+  lane is styled and scaled instead of rendering giant and clipped, and
+  "In Prison" keeps real height. Jeremy measured the preview side tile at
+  33.7x25px on a 360 phone - the rotated price pill ate the name's room -
+  so side tiles in the preview show flag + full name only, no price pill
+  (top/bottom keep prices; the in-game board keeps all prices).
+
 # Build 7.3: maps exact, real Preview, chat, Zakaria
 
 From Hatem's v7.2 playtest and Jeremy's tile-by-tile audit against the Richup

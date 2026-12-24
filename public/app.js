@@ -419,7 +419,7 @@ async function createRoom() {
   try {
     const r = await fetch('/api/create', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, color: S.color })
+      body: JSON.stringify({ name, color: S.color, character: myCharacter() })
     });
     const data = await r.json();
     if (!r.ok) { homeBusy(false); homeError(data.error || 'Could not create the room.'); return; }
@@ -443,7 +443,7 @@ async function joinRoom(codeRaw) {
   try {
     const r = await fetch('/api/join', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code, name, color: S.color })
+      body: JSON.stringify({ code, name, color: S.color, character: myCharacter() })
     });
     const data = await r.json();
     if (!r.ok) {
@@ -550,9 +550,31 @@ async function post(type, data) {
   }
 }
 
+/* Bankrupt spectators only (server enforces it): drop the seat, clear the
+   saved session so reopening does not rejoin this game, back home. */
+async function leaveRoom() {
+  const res = await post('leave');
+  if (!res || !res.ok) return;
+  closeNetwork();
+  clearSession();
+  S.snap = null;
+  S.inviteCode = '';
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  setScreen('home');
+  paintHome(); paintHomeSwatches(); paintCharPickers();
+}
+
 function applySnapshot(snap) {
   const prev = S.snap;
   S.snap = snap;
+  // The server owns character picks: if ours was taken when we joined it
+  // gave us a different one, so adopt what everyone else actually sees.
+  const meSnap = (snap.players || []).find(p => p.id === snap.you);
+  if (meSnap && meSnap.character && meSnap.character !== S.char) {
+    S.char = meSnap.character;
+    localStorage.setItem('landlord.char', S.char);
+    S._charKey = null;
+  }
   if (!S.session) return;
   if (snap.status === 'lobby') setScreen('lobby');
   else setScreen('game');
@@ -640,10 +662,12 @@ function plural(n, one, many) {
 }
 
 /* ---- characters ----------------------------------------------------------
-   Nine original SVG pawns (Zakaria the monkey joined in v7.3). The server has no character field, so this is a
-   client-side identity: your own pick is kept in localStorage and applied to
-   your token/avatar on your screen; everyone else gets a distinct character
-   by seat order (skipping yours, so no two pawns on your board ever match).
+   Nine original SVG pawns (Zakaria the monkey joined in v7.3). Since v7.9
+   the server owns the pick: it is sent on create/join, can be changed in
+   the lobby, is unique per room, and rides in every snapshot, so every
+   screen shows the same character for the same player. localStorage only
+   remembers your preference for the next room. The seat-order assignment
+   below is just a fallback for a player with no server character.
    The player colour is the disc + ring, the initial rides in a corner badge,
    so colour, shape and letter all say who it is at phone size. */
 const CHARACTERS = [
@@ -725,12 +749,17 @@ function myCharacter() {
 function charAssignment() {
   const snap = S.snap;
   const players = (snap && snap.game && snap.game.players) || (snap && snap.players) || [];
-  const key = players.map(p => p.id).join(',') + '|' + (snap ? snap.you : '') + '|' + myCharacter();
+  const key = players.map(p => p.id + ':' + (p.character || '')).join(',') + '|' + (snap ? snap.you : '') + '|' + myCharacter();
   if (S._charKey === key && S._charMap) return S._charMap;
   const map = {};
   const used = {};
+  players.forEach(p => {
+    if (p.character && CHARACTERS.some(c => c.id === p.character) && !used[p.character]) {
+      map[p.id] = p.character; used[p.character] = true;
+    }
+  });
   const mine = myCharacter();
-  if (snap && mine) { map[snap.you] = mine; used[mine] = true; }
+  if (snap && mine && !map[snap.you] && !used[mine]) { map[snap.you] = mine; used[mine] = true; }
   players.forEach((p, i) => {
     if (map[p.id]) return;
     let k = i % CHARACTERS.length;
@@ -793,15 +822,18 @@ function paintCharPickers() {
   const name = ($('#name-input') && $('#name-input').value.trim()) || 'You';
   const preview = { id: (S.snap && S.snap.you) || '__me', name, color: S.color || '#8b6ce0' };
   const chosen = myCharacter();
+  const taken = {};
+  if (S.snap) (S.snap.players || []).forEach(p => { if (p.id !== S.snap.you && p.character) taken[p.character] = p.name; });
   ['#home-chars', '#lobby-chars'].forEach(sel => {
     const wrap = $(sel);
     if (!wrap) return;
-    const key = chosen + '|' + preview.color + '|' + preview.name;
+    const key = chosen + '|' + preview.color + '|' + preview.name + '|' + Object.keys(taken).sort().join(',');
     if (wrap.dataset.key === key && wrap.children.length) return;
     wrap.dataset.key = key;
     wrap.innerHTML = CHARACTERS.map(c =>
-      '<button type="button" class="char-pick' + (c.id === chosen ? ' sel' : '') + '" data-char="' + c.id + '"' +
-      ' aria-label="' + c.label + '" aria-pressed="' + (c.id === chosen ? 'true' : 'false') + '">' +
+      '<button type="button" class="char-pick' + (c.id === chosen ? ' sel' : '') + (taken[c.id] ? ' taken' : '') + '" data-char="' + c.id + '"' +
+      (taken[c.id] ? ' disabled title="Taken by ' + esc(taken[c.id]) + '"' : '') +
+      ' aria-label="' + c.label + (taken[c.id] ? ' (taken)' : '') + '" aria-pressed="' + (c.id === chosen ? 'true' : 'false') + '">' +
       charSvg(preview, { charId: c.id, badge: false }) + '<span>' + c.label + '</span></button>').join('');
     wrap.onclick = e => {
       const b = e.target.closest('[data-char]');
@@ -810,7 +842,7 @@ function paintCharPickers() {
       localStorage.setItem('landlord.char', S.char);
       S._charKey = null;
       paintCharPickers();
-      if (S.snap) render();
+      if (S.snap) { render(); if (S.snap.status === 'lobby') post('profile', { character: S.char }); }
     };
   });
   paintCharToggle();
@@ -2369,6 +2401,7 @@ function renderActions() {
 
   if (me.bankrupt && g.phase !== 'over') {
     parts.push('<div class="action-note playing"><span>You went bankrupt. You are spectating.</span></div>');
+    parts.push('<button class="btn grow" data-act="leave">Leave room</button>');
     if (g.auction) {
       const at = g.tiles[g.auction.tileIdx];
       parts.push('<button class="btn grow" data-act="openAuction">Watch auction: ' + esc(at.name) + ' · $' + g.auction.high + '</button>');
@@ -2376,6 +2409,7 @@ function renderActions() {
   } else if (g.phase === 'over') {
     const isHost = snap.you === snap.hostId;
     parts.push('<button class="btn primary grow" data-act="' + (isHost ? 'restart' : 'none') + '">' + (isHost ? 'Back to lobby' : 'Game over') + '</button>');
+    if (me.bankrupt) parts.push('<button class="btn grow" data-act="leave">Leave room</button>');
   } else if (g.debt && g.debt.playerId === snap.you) {
     // Debt banner is Bankrupt only (Great v7.8): raise cash through
     // properties/trade as usual; getting back to $0 auto-settles.
@@ -2422,6 +2456,7 @@ function onActionClick(e) {
   const act = btn.dataset.act;
   if (act === 'none') return;
   if (act === 'restart') { post('restart'); return; }
+  if (act === 'leave') { leaveRoom(); return; }
   if (act === 'bankrupt') { openBankruptConfirm(); return; }
   if (act === 'openAuction') { openAuction(); return; }
   if (act === 'tradeDebtor') {
@@ -2600,7 +2635,7 @@ function helpPanel(snap, g) {
       '<li><b>Om Zakaria</b>: land there to collect the pot, and you skip your next turn.</li>' +
       '<li><b>Trade</b> any time, even on someone else\'s turn — offers pop up as a banner you can answer whenever.</li>' +
       '<li><b>Building</b> houses and hotels (and selling them) is only on <b>your own turn</b>. <b>Mortgaging</b> is any time.</li>' +
-      '<li><b>Bankrupt</b> is the only way out: your properties go back to the board and you stay spectating. There is no Leave.</li>' +
+      '<li><b>Bankrupt</b> is the only way out: your properties go back to the board and you spectate. Once bankrupt you can <b>Leave room</b> to play another game.</li>' +
       '<li><b>Away timer:</b> three timed-out turns in a row bankrupts you for being away. Any action resets the count. In the final stretch, another player can <b>Give 1 minute</b>, once per absence.</li>' +
       '<li>Last player standing wins.' + (g && g.map && g.map.winCondition === 'all-properties' ? ' On World Wonders, owning <b>all seven wonders</b> wins immediately.' : '') + '</li>' +
     '</ul>' +
@@ -3246,6 +3281,8 @@ function bindModal(kind) {
     if (rules) rules.onclick = openRules;
     const bankruptBtn = card.querySelector('[data-bankrupt]');
     if (bankruptBtn) bankruptBtn.onclick = openBankruptConfirm;
+    const leaveBtn = card.querySelector('[data-leave]');
+    if (leaveBtn) leaveBtn.onclick = () => { closeModal(); leaveRoom(); };
   }
   if (kind === 'bankrupt-confirm') {
     card.querySelectorAll('[data-close]').forEach(b => { b.onclick = closeModal; });
@@ -3640,6 +3677,7 @@ function openMenu() {
     '<button class="btn" data-rules="1">Rules, board and current settings</button>' +
     (snap.game && snap.game.phase !== 'over' && me && !me.bankrupt
       ? '<button class="btn bad" data-bankrupt="1"' + (bankruptBlock ? ' disabled' : '') + '>Bankrupt</button>' : '') +
+    (me && me.bankrupt ? '<button class="btn" data-leave="1">Leave room</button>' : '') +
     (bankruptBlock ? '<div class="action-note bankrupt-block-note">' + esc(bankruptBlock) + '</div>' : ''));
 }
 
@@ -3673,7 +3711,7 @@ function openRules() {
     '<b style="color:#fff">Trading.</b> Any time, even on someone else\'s turn. Trade tab: pick a player, choose properties and cash on both sides, send the offer. They can accept, decline or counter. The swap happens all at once.<br><br>' +
     '<b style="color:#fff">Cards.</b> Treasure and Surprise run in a fixed order and loop back to the first card; they do not shuffle. The amounts come from a player-compiled list, not the real game, and a few cards may be missing.<br><br>' +
     '<b style="color:#fff">Placeholders.</b> City prices, rents, house costs, the tax squares, the prison fine and the bankruptcy rules are reconstructed placeholders, not the real game\'s numbers.<br><br>' +
-    '<b style="color:#fff">Losing.</b> If you cannot pay, mortgage or sell to raise the cash, or go bankrupt from the menu. Bankrupt players stay spectating; there is no Leave. Three timed-out turns in a row bankrupts a player for being away, and another player can Give 1 minute in the final stretch, once per absence. Last player standing wins.' +
+    '<b style="color:#fff">Losing.</b> If you cannot pay, mortgage or sell to raise the cash, or go bankrupt from the menu. Bankrupt players spectate, and can Leave room to play another game. Three timed-out turns in a row bankrupts a player for being away, and another player can Give 1 minute in the final stretch, once per absence. Last player standing wins.' +
     (snap.game && snap.game.map.winCondition === 'all-properties'
       ? ' <b style="color:#fff">World Wonders:</b> own all seven wonders and you win immediately, however the last one arrived. Each wonder builds on its own, no set needed.'
       : '') +

@@ -4287,3 +4287,6 @@ button.sheet-handle:focus-visible { outline: 2px solid var(--accent-2, #a78bfa);
 /* v7.7: give-a-minute sits beside the idle timer pill in the dead space */
 .sheet-gap { gap: 8px; }
 .give-minute { border-radius: 999px; font-weight: 800; }
+
+/* v7.9: a character another player already picked */
+.char-pick.taken { opacity: .35; filter: grayscale(.7); cursor: not-allowed; }

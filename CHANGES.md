@@ -1,3 +1,7 @@
+## v7.9
+- Character sync (Great playtest 2026-12-23): the server owns character picks. Sent on create/join, changeable in the lobby, unique per room (taken characters are greyed out in the picker), and carried in lobby + game snapshots, so everyone sees the same character for the same player. If your pick was taken when you joined, the server assigns a free one and your screen adopts it.
+- Bankrupt spectator Leave room (Great playtest 2026-12-23): once bankrupt, Leave room appears in the action bar and menu. It drops the seat server-side and clears the saved session, so reopening no longer rejoins the same game. Solvent players still have no Leave.
+
 ## v7.8
 - Debt bankruptcy easy: Bankrupt works during debt (banner Bankrupt only, no Raise/text). Raise via properties/trade, auto-settles at $0.
 - Auction cleanup runs for voluntary bankruptcy too (Jeremy review): a debtor going bankrupt mid-auction is removed from the participants, their bid is withdrawn (next highest leads), and the auction settles at once instead of running its full clock.

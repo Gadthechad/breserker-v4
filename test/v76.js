@@ -302,8 +302,8 @@ for (const phase of ['buy', 'jail', 'end']) {
     app.indexOf("$('#btn-menu')") !== -1 &&
     /btn-menu[\s\S]{0,200}addEventListener\('click', openMenu\)/.test(app) &&
     app.indexOf('btn-sheet') === -1 && indexHtml.indexOf('btn-sheet') === -1);
-  check('Bankrupt in menu, no Leave (v7.7)',
-    app.indexOf('data-bankrupt') !== -1 && app.indexOf('data-leave') === -1);
+  check('Bankrupt in menu, Leave only for bankrupt (v7.9, was no Leave v7.7)',
+    app.indexOf('data-bankrupt') !== -1 && app.indexOf('me && me.bankrupt') !== -1 && app.indexOf('data-leave') !== -1);
   check('confirm posts voluntary bankruptcy',
     app.indexOf("action: 'bankrupt', payload: { voluntary: true }") !== -1);
   check('bankrupt token removed client-side',

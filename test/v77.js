@@ -209,14 +209,16 @@ for (const [preset, want] of [[30, 10], [60, 15], [120, 30]]) {
   const html = fs.readFileSync(path.join(__dirname, '..', 'public/index.html'), 'utf8');
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const all = app + html + server;
-  check('no Leave UI or handler anywhere',
-    !/leaveRoom|data-leave|btn-leave|lobby-leave|Leave the game|\(left\)|type === 'leave'/.test(all));
+  check('Leave only for bankrupt spectators (v7.9, was no Leave v7.7)',
+    /leaveRoom/.test(all) && server.indexOf('Only a bankrupt player can leave') !== -1 &&
+    !/btn-leave|lobby-leave|Leave the game|\(left\)/.test(all));
   const menu = app.slice(app.indexOf('function openMenu()'), app.indexOf('function openRules()'));
-  check('menu is copy invite + rules + Bankrupt only',
+  check('menu is copy invite + rules + Bankrupt (+ Leave when bankrupt, v7.9)',
     menu.indexOf('Copy invite link') !== -1 &&
     menu.indexOf('Rules, board and current settings') !== -1 &&
     menu.indexOf('data-bankrupt') !== -1 &&
-    (menu.match(/<button/g) || []).length === 4); // close + copy + rules + bankrupt
+    menu.indexOf('data-leave') !== -1 &&
+    (menu.match(/<button/g) || []).length === 5); // close + copy + rules + bankrupt + leave(bankrupt only)
   check('bankrupt confirm says stay and watch',
     app.indexOf('Go bankrupt?') !== -1 && app.indexOf('You stay and watch') !== -1);
   check('spectator action note + watch auction',

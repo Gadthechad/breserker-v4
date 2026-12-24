@@ -27,6 +27,10 @@ const RATE_WINDOW_MS = 60000;
 const DEBT_DISCONNECT_GRACE_MS = 10000;
 const COLORS = ['#a3d34a', '#f2c744', '#f2852f', '#d9534f', '#4a90d9', '#5cc9e8', '#17998a', '#4fbf4f', '#a87b5c', '#d64f9e', '#8a4a5c', '#8b6ce0'];
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+// Character ids the client can draw. The server owns the pick (v7.9) so
+// every screen shows the same character for the same player, and no two
+// seats share one (9 characters, 8 seats max).
+const CHARACTERS = ['robot', 'cat', 'rocket', 'crown', 'frog', 'panda', 'alien', 'fox', 'zakaria'];
 
 const rooms = new Map();
 const rateBuckets = new Map();
@@ -75,6 +79,13 @@ function cleanColor(raw, used) {
   return COLORS[0];
 }
 
+function cleanCharacter(raw, used) {
+  const wanted = String(raw || '');
+  if (CHARACTERS.indexOf(wanted) !== -1 && used.indexOf(wanted) === -1) return wanted;
+  for (const c of CHARACTERS) if (used.indexOf(c) === -1) return c;
+  return CHARACTERS[0];
+}
+
 function sendJSON(res, status, body) {
   const payload = JSON.stringify(body);
   res.writeHead(status, {
@@ -121,7 +132,7 @@ function roomSnapshot(room, viewerId) {
     colors: COLORS,
     you: viewerId,
     players: room.players.map(p => ({
-      id: p.id, name: p.name, color: p.color, connected: p.connected, isHost: p.id === room.hostId, bot: !!p.bot
+      id: p.id, name: p.name, color: p.color, character: p.character || null, connected: p.connected, isHost: p.id === room.hostId, bot: !!p.bot
     })),
     chat: (room.chat || []).slice(-80),
     game: room.game ? A.viewState(room.game) : null
@@ -342,6 +353,7 @@ const server = http.createServer(async (req, res) => {
           id: playerId,
           name: cleanName(body.name, 'Host'),
           color: cleanColor(body.color, []),
+          character: cleanCharacter(body.character, []),
           token: crypto.randomBytes(16).toString('hex'),
           connected: false
         }],
@@ -368,6 +380,7 @@ const server = http.createServer(async (req, res) => {
         id: playerId,
         name: cleanName(body.name, 'Player ' + (room.players.length + 1)),
         color: cleanColor(body.color, used),
+        character: cleanCharacter(body.character, room.players.map(p => p.character)),
         token: crypto.randomBytes(16).toString('hex'),
         connected: false
       };
@@ -421,7 +434,7 @@ const server = http.createServer(async (req, res) => {
       else if (room.status !== 'lobby') result = { ok: false, error: 'Already started.' };
       else if (room.players.length < 2) result = { ok: false, error: 'You need at least two players.' };
       else {
-        room.game = C.createGame(room.players.map(p => ({ id: p.id, name: p.name, color: p.color, bot: !!p.bot })), room.settings, room.mapId);
+        room.game = C.createGame(room.players.map(p => ({ id: p.id, name: p.name, color: p.color, character: p.character, bot: !!p.bot })), room.settings, room.mapId);
         room.status = 'playing';
       }
     } else if (type === 'restart') {
@@ -459,10 +472,27 @@ const server = http.createServer(async (req, res) => {
           id: makeId('b'),
           name,
           color: cleanColor(null, used),
+          character: cleanCharacter(null, room.players.map(p => p.character)),
           token: crypto.randomBytes(16).toString('hex'),
           connected: true,
           bot: true
         });
+      }
+    } else if (type === 'leave') {
+      // v7.9 (Great playtest): a bankrupt spectator can leave the room to
+      // play another game. Solvent players still have no Leave - Bankrupt
+      // is their only way out. Leaving drops the seat, so the saved
+      // session can never rejoin this game; the bankrupt player stays in
+      // the game record as Out for everyone still watching.
+      const gp = room.game && C.getPlayer(room.game, player.id);
+      if (!gp || !gp.bankrupt) result = { ok: false, error: 'Only a bankrupt player can leave the room.' };
+      else {
+        cancelDebtDisconnect(player);
+        player.connected = false;
+        room.players = room.players.filter(p => p.id !== player.id);
+        for (const c of Array.from(room.clients)) if (c.playerId === player.id) { try { c.res.end(); } catch (e) {} room.clients.delete(c); }
+        ensureHost(room);
+        C.addLog(room.game, player.name + ' left the room.', 'system');
       }
     } else if (type === 'profile') {
       if (room.status !== 'lobby') result = { ok: false, error: 'Names are locked once the game starts.' };
@@ -471,6 +501,11 @@ const server = http.createServer(async (req, res) => {
         if (data.color !== undefined) {
           const used = room.players.filter(p => p.id !== player.id).map(p => p.color);
           player.color = cleanColor(data.color, used);
+        }
+        if (data.character !== undefined) {
+          const used = room.players.filter(p => p.id !== player.id).map(p => p.character);
+          if (used.indexOf(String(data.character)) !== -1) result = { ok: false, error: 'That character is already taken.' };
+          else player.character = cleanCharacter(data.character, used);
         }
       }
     } else if (type === 'chat') {
